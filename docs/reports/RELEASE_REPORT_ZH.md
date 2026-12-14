@@ -33,6 +33,23 @@
 - **低 Token 语义闭环（M2.6）**：`tag_scene` 自动按五官/主体归类；AI 返修时通过 `query_scene`（`<400 token` 摘要）定位 `eyes` / `coat` 等区域，再用 `edit_region` 批量调色/删改并自动重放受影响的物理图层。
 
 ### 3. 4B / 9B 本地小模型 vs 云端大模型实测（`92` 组跑分，[benchmarks/leaderboard.json](../../benchmarks/leaderboard.json)）
+
+#### 实测效果对比（点击任意单张画布可放大查看原图细节）
+
+**户外人像（`OutdoorPortrait`）**
+![OutdoorPortrait 5-way comparison](../showcase/benchmark/portrait_5way_compare.png)
+
+| 原图 | 纯算法基线（A2） | 本地 4B（仅写 JSON） | 本地 9B（`Qwythos V2`） | 云端 Flash（`M3.1`） |
+| :---: | :---: | :---: | :---: | :---: |
+| [![原图](../showcase/benchmark/01_outdoor_portrait.jpg)](../showcase/benchmark/01_outdoor_portrait.jpg) | [![纯算法 A2](../showcase/benchmark/portrait_a2.png)](../showcase/benchmark/portrait_a2.png) | [![本地 4B](../showcase/benchmark/portrait_4b.png)](../showcase/benchmark/portrait_4b.png) | [![本地 9B](../showcase/benchmark/portrait_9b.png)](../showcase/benchmark/portrait_9b.png) | [![云端 Flash](../showcase/benchmark/portrait_flash.png)](../showcase/benchmark/portrait_flash.png) |
+
+**城市街景（`CityStreet`）**
+![CityStreet 5-way comparison](../showcase/benchmark/citystreet_5way_compare.png)
+
+| 原图 | 纯算法基线（A2） | 本地 4B（仅写 JSON） | 本地 9B（`Qwythos V2`） | 云端 Flash（`M3.1`） |
+| :---: | :---: | :---: | :---: | :---: |
+| [![原图](../showcase/benchmark/02_city_street.jpg)](../showcase/benchmark/02_city_street.jpg) | [![纯算法 A2](../showcase/benchmark/citystreet_a2.png)](../showcase/benchmark/citystreet_a2.png) | [![本地 4B](../showcase/benchmark/citystreet_4b.png)](../showcase/benchmark/citystreet_4b.png) | [![本地 9B](../showcase/benchmark/citystreet_9b.png)](../showcase/benchmark/citystreet_9b.png) | [![云端 Flash](../showcase/benchmark/citystreet_flash.png)](../showcase/benchmark/citystreet_flash.png) |
+
 我们在两张真实照片（`OutdoorPortrait` 与 `CityStreet`）上，严格校准 `[0, 1]` 坐标协议与 `~169 KB` gzip 预算，对比了 **V0（纯误差网格文本，模型只读文本写 JSON）**、**V1（纯视觉看图写 JSON）** 和 **V2（视觉 + 网格写 JSON）**：
 
 | 场景 | 模型 | 输入模式 | MAE (↓) | SSIM (↑) | 相对纯算法基线 A2 增益 |

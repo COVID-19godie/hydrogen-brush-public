@@ -33,6 +33,23 @@ The core engine, Web Studio, and automated multi-model evaluation pipeline are a
 - **Low-Token Semantic Loop (M2.6)**: `tag_scene` groups primitives by facial/subject regions; agents call `query_scene` (`<400` tokens) and `edit_region` to recolor or prune specific parts and automatically replay affected physical layers.
 
 ### 3. Local 4B/9B vs. Cloud VLM Benchmarks (`92` logged runs, [benchmarks/leaderboard.json](../../benchmarks/leaderboard.json))
+
+#### Visual Comparison (Click any canvas to zoom in to full resolution)
+
+**Outdoor Portrait (`OutdoorPortrait`)**
+![OutdoorPortrait 5-way comparison](../showcase/benchmark/portrait_5way_compare.png)
+
+| Original | Pure Algo (A2) | Local 4B (JSON-only) | Local 9B (`Qwythos V2`) | Cloud Flash (`M3.1`) |
+| :---: | :---: | :---: | :---: | :---: |
+| [![Original](../showcase/benchmark/01_outdoor_portrait.jpg)](../showcase/benchmark/01_outdoor_portrait.jpg) | [![Pure Algo A2](../showcase/benchmark/portrait_a2.png)](../showcase/benchmark/portrait_a2.png) | [![Local 4B](../showcase/benchmark/portrait_4b.png)](../showcase/benchmark/portrait_4b.png) | [![Local 9B](../showcase/benchmark/portrait_9b.png)](../showcase/benchmark/portrait_9b.png) | [![Cloud Flash](../showcase/benchmark/portrait_flash.png)](../showcase/benchmark/portrait_flash.png) |
+
+**City Street (`CityStreet`)**
+![CityStreet 5-way comparison](../showcase/benchmark/citystreet_5way_compare.png)
+
+| Original | Pure Algo (A2) | Local 4B (JSON-only) | Local 9B (`Qwythos V2`) | Cloud Flash (`M3.1`) |
+| :---: | :---: | :---: | :---: | :---: |
+| [![Original](../showcase/benchmark/02_city_street.jpg)](../showcase/benchmark/02_city_street.jpg) | [![Pure Algo A2](../showcase/benchmark/citystreet_a2.png)](../showcase/benchmark/citystreet_a2.png) | [![Local 4B](../showcase/benchmark/citystreet_4b.png)](../showcase/benchmark/citystreet_4b.png) | [![Local 9B](../showcase/benchmark/citystreet_9b.png)](../showcase/benchmark/citystreet_9b.png) | [![Cloud Flash](../showcase/benchmark/citystreet_flash.png)](../showcase/benchmark/citystreet_flash.png) |
+
 Using two real photographs (`OutdoorPortrait` and `CityStreet`) under a strict `[0, 1]` coordinate protocol and calibrated `~169 KB` gzip budget, we ablated **V0 (grid error text only — pure JSON writing)**, **V1 (vision + JSON)**, and **V2 (vision + error grid + JSON)**:
 
 | Scene | Model | Input Mode | MAE (↓) | SSIM (↑) | Gain vs. Pure-Algo Baseline A2 |
