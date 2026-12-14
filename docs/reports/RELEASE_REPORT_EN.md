@@ -1,102 +1,82 @@
-# Hydrogen Brush: Combining Physical Brushes, Scene IR Reconstruction, and Multi-Model Painting Benchmarks
+# Hydrogen Brush: Dimensionality-Reduced Image Generation — Keeping LLMs in Their JSON Comfort Zone and Offloading Rendering to a Physics Engine
 
 > **Repository**: [https://github.com/COVID-19godie/hydrogen-brush-public](https://github.com/COVID-19godie/hydrogen-brush-public)  
 > **License**: [Apache License 2.0](../../LICENSE) (Open for research, community PRs, and next-gen image generation model training; please retain [NOTICE](../../NOTICE) attribution)
 
 ---
 
-## 1. Motivation: Why Build a Stroke-by-Stroke + Structural Painting Engine?
+## 1. Core Thesis: Why Even a 4B Language Model Can Paint High-Fidelity Images
 
-Modern diffusion and autoregressive image generators produce photorealistic bitmaps in a single forward pass. However, from the perspective of **computer graphics (NPR)** and **real illustration workflows**, flat pixel generation leaves three major gaps:
+Mainstream AI image generators (diffusion and autoregressive visual tokenizers) force models to operate directly in **high-dimensional pixel or dense patch spaces**. That demands massive compute and produces flat, uneditable bitmaps with no stroke history or layers.
 
-1. **No Layer-Level Editability**: Artists cannot open the output in Krita or GIMP to tweak an individual highlight, lineart stroke, or base wash.
-2. **No Physical Media Process**: There is no authentic stroke order, wet-on-wet pigment pickup, impasto relief, or xuan-paper ink diffusion.
-3. **Hard to Refine Locally with AI Agents**: Asking a generative model to fix a single facial feature often alters the entire image, making per-primitive error attribution impossible.
+**Hydrogen Brush** takes a radically different approach built on three principles:
+1. **Dimensionality Reduction of Image Information**: Compress noisy pixel matrices into compact, structural representations (`Scene IR`, `<400`-token `query_scene` summaries, and localized error grids).
+2. **Keep LLMs in Their Comfort Zone — Writing JSON**: Language models do not need to hallucinate millions of RGB pixels. They only do what they are already best at: **reading structural summaries, planning, and emitting compact JSON brush/primitive parameters**.
+3. **Offload All Rendering to a Deterministic Physics & Geometry Engine**: `libmypaint` brush dynamics, xuan-paper ink physics, sub-pixel SDF curves, anisotropic 2D Gaussian splats, and adaptive Delaunay mesh solvers handle continuous rasterization, anti-aliasing, and lighting.
 
-**Hydrogen Brush** takes a different approach: **give an AI agent physical brushes, a compact editable Scene IR (`scene.json`), and an undo button.**  
-The agent paints stroke by stroke, trials competing techniques on the exact same starting canvas before committing, and exports a layered OpenRaster (`.ora`) file that human artists can edit in **Krita / MyPaint / GIMP** and hand back to the AI (`--from-ora`).
-
----
-
-## 2. Architecture: Physical Brush Engine × Scene IR Hybrid Pipeline
-
-```text
-Reference Image / Lineart / Prompt
-        │
-        ├──► Physical Brush Path (libmypaint C Bridge + Xuan Paper Physics)
-        │       ├─ 7 oil techniques, wet paint pickup & surface relief normals
-        │       ├─ Ink diffusion & dry-brush physics (ink_brush / xuan_physics)
-        │       ├─ Cel-shading region lock + highlight/brow anti-clipping
-        │       └─ Frame-by-frame timelapse.mp4 + layered .ora export
-        │
-        └──► Photo Reconstruction Path (Scene IR: scene.json)
-                ├─ Continuous primitives: sub-pixel SDF curves & gradient meshes (Scatter / Coons / Adaptive Delaunay)
-                ├─ Anisotropic 2D Gaussian splats + multi-scale residual fitting
-                ├─ High-frequency detail: Hessian ridge fiber_trace + micro-grain texture_field
-                └─ Unified semantic tags (tag_scene / query_scene / edit_region) for low-token local edits
-```
-
-### 1. Physical Brushes & Bidirectional `.ora` Collaboration
-- **Oil Pipeline**: On a `724×900` study of Monet's *Woman with a Parasol*, Hydrogen Brush trials competing passes (e.g., thin glaze vs. thick impasto highlights) on the same starting canvas and commits only the winner. Across the study, mean absolute RGB error dropped from `15.747` to `6.778`, while edge F1 rose from `11.45%` to `83.63%`.
-- **Xuan-Paper Ink & Cel Anti-Clipping**: `engine/ink_brush.py` and `engine/xuan_physics.py` simulate ink bleeding and dry-brush splits; in cel-shading mode, highlights passing over lineart attenuate lineart alpha to `18%`, and hair/brow overlaps attenuate to `42%`.
-
-### 2. Scene IR Photo Reconstruction (M1–M2.5 Evolution)
-To push beyond pure brush limits on photorealistic subjects, [engine/scene_ir.py](../../engine/scene_ir.py) introduces a compact, resolution-independent `scene.json` representation (`4x` downsampled to `1x` consistency MAE is just `0.1191`):
-- **Coarse Mesh + Residual Splats**: An `AdaptiveMesh(512)` base paired with `Gaussian2D(4488)` residuals consistently outperformed pure-mesh and pure-Gaussian baselines under a `5,000`-primitive budget.
-- **Joint Color Solver & Low-Energy Pruning**: Implementing `refine_gaussian_splats` via transmittance weights $W_i(p)=\alpha_i(p)\prod_{j>i}(1-\alpha_j(p))$ alongside barycentric mesh vertex re-solving eliminates background triangle artifacts.
-- **Measured Result** (`536×674` real portrait photo, `5,000`-primitive budget):
-  - `MAE`: `6.524` → **`3.428`** (-47.5%)
-  - `SSIM`: `0.8331` → **`0.8907`**
-  - Compact `253.6 KB` scene file, `40.91s` pure NumPy/OpenCV runtime.
-- **Equal-Cost Geometry + DCT Hybrid (M3.5)**: Reaches `SSIM 0.8768 / MAE 3.953` at `64 KB` (gzip) and `SSIM 0.9358 / MAE 2.336` at `167 KB`.
-
-### 3. Semantic Tagging & Low-Token Local Edits (M2.6)
-Both physical brush strokes and Scene IR nodes share unified semantic tags. Instead of reading the entire `scene.json`, an agent calls `query_scene` (`<400` tokens summary) to inspect regions like `eyes` or `coat`, then runs `edit_region` to recolor, prune, or replay affected `libmypaint` layers.
+Because planning and physical rendering are cleanly decoupled, **even a 4B text-only local model (`Qwen3-4B`) writing pure JSON** achieved **`MAE 1.6633 / SSIM 0.9711`** (M3.8.1) and **`MAE 1.7610 / SSIM 0.9692`** (M3.8.1b) on real outdoor portraits!
 
 ---
 
-## 3. Multi-Model Benchmark: Local 9B Multimodal vs. Cloud LLMs (M3.8.1b)
+## 2. What Is Already Implemented
 
-We built an automated evaluation pipeline with `92` logged runs ([benchmarks/leaderboard.json](../../benchmarks/leaderboard.json), visualized in `studio_web/`). Using two real photographs (`OutdoorPortrait` and `CityStreet`) under a strict `[0, 1]` coordinate protocol and calibrated `~169 KB` gzip budget, we ablated **V0 (grid error text only)**, **V1 (vision only)**, and **V2 (vision + error grid)**:
+The core engine, Web Studio, and automated multi-model evaluation pipeline are already built and open-sourced:
+
+### 1. Physical Brush Engine × Bidirectional `.ora` Handoff
+- **`libmypaint` C Bridge & Seven Oil Techniques**: Supports wet paint pickup, surface relief normals, and competitive stroke trials (testing thin glazes vs. thick impasto highlights on the same starting canvas before committing or rolling back). On a `724×900` study of Monet's *Woman with a Parasol*, mean RGB MAE dropped from `15.747` to `6.778`, while edge F1 rose from `11.45%` to `83.63%`.
+- **Xuan-Paper Ink & Cel Anti-Clipping**: `engine/ink_brush.py` and `engine/xuan_physics.py` simulate ink bleeding and dry-brush splits; cel-shading mode automatically attenuates lineart alpha under highlights (`18%`) and hair/brow overlaps (`42%`).
+- **Bidirectional OpenRaster (`.ora`)**: Every session exports a layered `project.ora` that artists can edit in **Krita / MyPaint / GIMP** and pass back to the AI (`--from-ora`), alongside an automatic `timelapse.mp4`.
+
+### 2. Dimensionality Reduction & `Scene IR` Reconstruction ([engine/scene_ir.py](../../engine/scene_ir.py))
+- **Compact, Resolution-Independent `scene.json`**: Combines sub-pixel SDF curves (`curve`), gradient meshes (`Scatter / Coons / Adaptive Delaunay`), anisotropic 2D Gaussian splats (`gaussian_splat`), Hessian ridge hair tracing (`fiber_trace`), and micro-grain `texture_field` (`4x` downsampled to `1x` consistency MAE is just `0.1191`).
+- **Joint Color Solver & Low-Energy Pruning (M2.5)**: On a `536×674` real portrait under a `5,000`-primitive budget, an `AdaptiveMesh(512)` base + `Gaussian2D(4488)` residuals + `12%` lowest-energy pruning reduced `MAE` from `6.524` to **`3.428`** (-47.5%) and raised `SSIM` from `0.8331` to **`0.8907`** (`40.91s` in pure NumPy/OpenCV).
+- **Low-Token Semantic Loop (M2.6)**: `tag_scene` groups primitives by facial/subject regions; agents call `query_scene` (`<400` tokens) and `edit_region` to recolor or prune specific parts and automatically replay affected physical layers.
+
+### 3. Local 4B/9B vs. Cloud VLM Benchmarks (`92` logged runs, [benchmarks/leaderboard.json](../../benchmarks/leaderboard.json))
+Using two real photographs (`OutdoorPortrait` and `CityStreet`) under a strict `[0, 1]` coordinate protocol and calibrated `~169 KB` gzip budget, we ablated **V0 (grid error text only — pure JSON writing)**, **V1 (vision + JSON)**, and **V2 (vision + error grid + JSON)**:
 
 | Scene | Model | Input Mode | MAE (↓) | SSIM (↑) | Gain vs. Pure-Algo Baseline A2 |
 |---|---|---|:---:|:---:|:---:|
 | **OutdoorPortrait** | Local **Qwythos-9B-v2** (9B VLM) | **V2 (Vision+Grid)** | **1.6789** | **0.9706** | **`+0.0731`** |
-| OutdoorPortrait | Local Qwythos-9B-v2 (9B) | V0 (Text-only) | 1.7379 | 0.9700 | `+0.0141` |
-| OutdoorPortrait | Local Qwen3-4B (4B) | V0 (Text-only) | 1.7610 | 0.9692 | `-0.0090` |
-| OutdoorPortrait | Cloud MiniMax M3.1-Flash | V1 (Vision-only) | 1.7663 | 0.9704 | `-0.0143` |
+| OutdoorPortrait | Local Qwythos-9B-v2 (9B) | V0 (JSON-only) | 1.7379 | 0.9700 | `+0.0141` |
+| **OutdoorPortrait** | **Local Qwen3-4B (4B Text)** | **V0 (JSON-only)** | **1.7610** *(1.6633 in M3.8.1)* | **0.9692** *(0.9711)* | `-0.0090` *(+0.0887)* |
+| OutdoorPortrait | Cloud MiniMax M3.1-Flash | V1 (Vision+JSON) | 1.7663 | 0.9704 | `-0.0143` |
 | **CityStreet** | Cloud **MiniMax M3.1-Flash** | **V2 (Vision+Grid)** | **9.6334** | 0.7671 | **`+0.2981`** |
-| CityStreet | Cloud MiniMax M3.1-Flash | V1 (Vision-only) | 9.6534 | 0.7641 | `+0.2781` |
-| CityStreet | Local Qwythos-9B-v2 (9B) | V0 (Text-only) | 10.0153 | **0.7717** | `-0.0838` |
-| CityStreet | Local Qwen3-4B (4B) | V0 (Text-only) | 10.1956 | 0.7600 | `-0.2641` |
+| CityStreet | Cloud MiniMax M3.1-Flash | V1 (Vision+JSON) | 9.6534 | 0.7641 | `+0.2781` |
+| CityStreet | Local Qwythos-9B-v2 (9B) | V0 (JSON-only) | 10.0153 | **0.7717** | `-0.0838` |
+| CityStreet | Local Qwen3-4B (4B Text) | V0 (JSON-only) | 10.1956 | 0.7600 | `-0.2641` |
 
-### Key Takeaways
-1. **A local 9B VLM is highly competitive on structured portraits**: With `V2` (vision + error grid), local `Qwythos-9B-v2` achieved `1.6789` MAE on `OutdoorPortrait`, beating both 4B text-only and larger cloud baselines.
-2. **Complex high-frequency scenes reward stronger visual budget allocation**: On `CityStreet`, text-only small models struggled against the mathematical `A2` baseline, whereas visual feedback (`V1/V2`) enabled `M3.1-Flash` to allocate geometric primitives to high-frequency ROIs, improving MAE by `+0.28` to `+0.30`.
+> **Key Insight**: Once image information is properly reduced into structured summaries and the model stays in its JSON comfort zone, **a 4B text-only model already rivals larger cloud models on structured portraits**. On dense, high-frequency street scenes, visual feedback (`V1/V2`) helps larger VLMs allocate geometric primitives to high-value ROIs (`+0.28` to `+0.30` MAE gain over the algorithmic baseline).
 
 ---
 
-## 4. Open-Source Scope, License & Call for Contributors
+## 3. Long-Term Roadmap: Training Next-Gen Image Models by Teaching Them to Write JSON ([LONG_TERM_ROADMAP.md](../LONG_TERM_ROADMAP.md))
 
-We extracted the core engine, Studio Web UI, leaderboard data, and sanitized iteration logs ([docs/process/](../../docs/process/PHOTO_RECONSTRUCTION_ITERATION_LOG.md)) into a clean public repository:
+The core `engine/` is now frozen and minimal. Future work focuses on an outer **Visual Imagination & Construction Layer** and a new model-training paradigm:
+
+1. **Training New Models Only Requires Teaching Them to Write JSON**:
+   - Instead of predicting raw pixels or VQ tokens, next-gen generative models only need to learn how to emit structured **Scene IR + brush-action JSON**—a format naturally suited to LLM pretraining, tool use, and reinforcement learning (using deterministic physics-engine render metrics as rewards).
+2. **Two-Tier Reusable Dictionaries (Structure/Lighting + Texture/Stroke)**:
+   - Offline extraction from completed painting traces will build interpretable templates for perspective/lighting proportions and reusable stroke recipes, so models compose scenes with high-level JSON blocks rather than hand-computing thousands of coordinates.
+3. **"Large-Model Brain + Small-Model Hands" for Reference-Free Original Creation**:
+   - A high-level model plans composition, lighting, and palettes, while lightweight conditional generators handle broad fills and textures, checked by a dual-track reference-free critic—ultimately producing a **Visual Action Trajectory Dataset** for controllable, photorealistic original painting.
+
+---
+
+## 4. Call for Contributors & Model Trainers
 
 - **GitHub**: [https://github.com/COVID-19godie/hydrogen-brush-public](https://github.com/COVID-19godie/hydrogen-brush-public)
-- **License**: **Apache License 2.0** (please retain [NOTICE](../../NOTICE) attribution)
-- **How to Get Involved**:
-  1. **Next-Gen Image Model Training**: `Scene IR` + physical stroke traces provide structured, editable supervision signals for training sequential or vector-hybrid image generators.
-  2. **Benchmark Your Model / Contribute PRs**: Run your local or cloud VLM against `leaderboard.json`, or help port the C bridge (`_mypaint_bridge.c` / `_ink_brush.cpp`) to Windows and Linux.
-  3. **Attribution & Commercial Collaboration**: See [COMMERCIAL_AND_ATTRIBUTION.md](../../COMMERCIAL_AND_ATTRIBUTION.md) for citation format and partnership inquiries.
+- **License**: **Apache License 2.0** (please retain [NOTICE](../../NOTICE) attribution; see [COMMERCIAL_AND_ATTRIBUTION.md](../../COMMERCIAL_AND_ATTRIBUTION.md) for citation & partnership info)
+- **Get Involved**: Train or fine-tune next-gen JSON-native image generators on this pipeline, submit your VLM to `benchmarks/leaderboard.json`, or help port the C bridge to Windows and Linux.
 
 ---
 
 ## Appendix: Short Forum / Show HN / Hugging Face Post Teaser
 
-> **Title**: Show HN / Open Source: Hydrogen Brush – Physical brushes + Scene IR reconstruction for AI artists (Apache-2.0)
+> **Title**: Open Source: Dimensionality-Reduced Painting — Keeping LLMs in Their JSON Comfort Zone and Offloading Rendering to a Physics Engine (Apache-2.0)
 >
-> Most AI image generators output a flat bitmap in one shot—artists can't edit layers, and agents can't cleanly undo or refine individual strokes. I'm open-sourcing **Hydrogen Brush** (`Apache-2.0`), a stroke-by-stroke painting engine built around `libmypaint`, xuan-paper ink physics, and an editable `Scene IR`:
-> - **Human-AI `.ora` Handoff**: AI paints stroke by stroke and exports layered OpenRaster (`.ora`) files that artists can edit in Krita/MyPaint and hand back to the AI (`--from-ora`).
-> - **Scene IR Photo Reconstruction**: Combines gradient meshes, anisotropic 2D Gaussian splats, and Hessian fiber tracing—dropping `536×674` portrait MAE from `6.524` to `3.428` (`SSIM 0.8907`) under 5,000 primitives, with resolution-independent `1x/2x/4x` replay.
-> - **Local 9B vs. Cloud VLM Benchmarks**: Includes `92` logged runs (`benchmarks/leaderboard.json`) and a Web UI. A local 9B VLM (`Qwythos-9B-v2`) with visual+grid feedback reached `1.6789` MAE on portraits, while visual feedback on complex street scenes gave cloud models a `+0.30` MAE gain over pure algorithmic baselines.
+> Instead of forcing generative models to hallucinate millions of raw pixels, **Hydrogen Brush** compresses image state into a compact `Scene IR` + `<400`-token summaries, **lets the language model stay in its comfort zone (writing JSON)**, and **offloads all rendering to a deterministic physics & geometry engine** (`libmypaint`, xuan-paper ink physics, SDF curves, and 2D Gaussian splats).
+> - **Already Implemented**: Bidirectional `.ora` handoff (edit in Krita/MyPaint, resume with AI), `536×674` portrait reconstruction at `MAE 3.428 / SSIM 0.8907` under 5,000 primitives, and a `92`-run multi-model benchmark. Because the model only writes JSON, **even a local 4B text-only model (`Qwen3-4B`) achieves `MAE 1.66–1.76 / SSIM 0.97` on portraits**, while a local 9B VLM hits `1.6789`.
+> - **Long-Term Vision**: Training next-gen editable image generators becomes as simple as **teaching a model to write structured JSON** against deterministic physics-engine feedback.
 >
-> PRs, new model benchmark entries, and experiments using this pipeline to train next-gen editable image generators are all welcome!  
-> Repo: https://github.com/COVID-19godie/hydrogen-brush-public
+> Repo (with sanitized iteration logs, Web Studio & leaderboard): https://github.com/COVID-19godie/hydrogen-brush-public
