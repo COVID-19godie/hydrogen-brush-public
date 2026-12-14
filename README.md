@@ -66,18 +66,22 @@ Click any individual canvas in the tables below to inspect the full-resolution r
 #### 1. Outdoor Portrait (`OutdoorPortrait`)
 ![OutdoorPortrait 5-way comparison](docs/showcase/benchmark/portrait_5way_compare.png)
 
-| Original | Pure Algo (A2) | Local 4B (JSON-only) | Local 9B (`Qwythos V2`) | Cloud Flash (`M3.1`) |
-| :---: | :---: | :---: | :---: | :---: |
-| [![Original Portrait](docs/showcase/benchmark/01_outdoor_portrait.jpg)](docs/showcase/benchmark/01_outdoor_portrait.jpg) | [![Pure Algo A2](docs/showcase/benchmark/portrait_a2.png)](docs/showcase/benchmark/portrait_a2.png) | [![4B JSON-only](docs/showcase/benchmark/portrait_4b.png)](docs/showcase/benchmark/portrait_4b.png) | [![9B Qwythos V2](docs/showcase/benchmark/portrait_9b.png)](docs/showcase/benchmark/portrait_9b.png) | [![Cloud Flash](docs/showcase/benchmark/portrait_flash.png)](docs/showcase/benchmark/portrait_flash.png) |
-| Reference | MAE `1.7448` · SSIM `0.9709` | MAE `1.7610` · SSIM `0.9692` | **MAE `1.6789` · SSIM `0.9706`** | MAE `1.7663` · SSIM `0.9704` |
+| Original (Reference) | Model Output (Click any image to zoom) |
+| :---: | :---: |
+| [![Original Portrait](docs/showcase/benchmark/01_outdoor_portrait.jpg)](docs/showcase/benchmark/01_outdoor_portrait.jpg) | [![Pure Algo A2](docs/showcase/benchmark/portrait_a2.png)](docs/showcase/benchmark/portrait_a2.png)<br>**Pure Algo (A2)** · MAE `1.7448` · SSIM `0.9709` |
+| [![Original Portrait](docs/showcase/benchmark/01_outdoor_portrait.jpg)](docs/showcase/benchmark/01_outdoor_portrait.jpg) | [![4B JSON-only](docs/showcase/benchmark/portrait_4b.png)](docs/showcase/benchmark/portrait_4b.png)<br>**Local 4B (JSON-only)** · MAE `1.7610` · SSIM `0.9692` |
+| [![Original Portrait](docs/showcase/benchmark/01_outdoor_portrait.jpg)](docs/showcase/benchmark/01_outdoor_portrait.jpg) | [![9B Qwythos V2](docs/showcase/benchmark/portrait_9b.png)](docs/showcase/benchmark/portrait_9b.png)<br>**Local 9B (`Qwythos V2`)** · **MAE `1.6789` · SSIM `0.9706`** |
+| [![Original Portrait](docs/showcase/benchmark/01_outdoor_portrait.jpg)](docs/showcase/benchmark/01_outdoor_portrait.jpg) | [![Cloud Flash](docs/showcase/benchmark/portrait_flash.png)](docs/showcase/benchmark/portrait_flash.png)<br>**Cloud Flash (`M3.1`)** · MAE `1.7663` · SSIM `0.9704` |
 
 #### 2. City Street (`CityStreet`)
 ![CityStreet 5-way comparison](docs/showcase/benchmark/citystreet_5way_compare.png)
 
-| Original | Pure Algo (A2) | Local 4B (JSON-only) | Local 9B (`Qwythos V2`) | Cloud Flash (`M3.1`) |
-| :---: | :---: | :---: | :---: | :---: |
-| [![Original CityStreet](docs/showcase/benchmark/02_city_street.jpg)](docs/showcase/benchmark/02_city_street.jpg) | [![Pure Algo A2](docs/showcase/benchmark/citystreet_a2.png)](docs/showcase/benchmark/citystreet_a2.png) | [![4B JSON-only](docs/showcase/benchmark/citystreet_4b.png)](docs/showcase/benchmark/citystreet_4b.png) | [![9B Qwythos V2](docs/showcase/benchmark/citystreet_9b.png)](docs/showcase/benchmark/citystreet_9b.png) | [![Cloud Flash](docs/showcase/benchmark/citystreet_flash.png)](docs/showcase/benchmark/citystreet_flash.png) |
-| Reference | MAE `9.8947` · SSIM `0.7835` | MAE `10.1956` · SSIM `0.7600` | MAE `9.9648` · SSIM `0.7756` | **MAE `9.6334` · SSIM `0.7671`** |
+| Original (Reference) | Model Output (Click any image to zoom) |
+| :---: | :---: |
+| [![Original CityStreet](docs/showcase/benchmark/02_city_street.jpg)](docs/showcase/benchmark/02_city_street.jpg) | [![Pure Algo A2](docs/showcase/benchmark/citystreet_a2.png)](docs/showcase/benchmark/citystreet_a2.png)<br>**Pure Algo (A2)** · MAE `9.8947` · SSIM `0.7835` |
+| [![Original CityStreet](docs/showcase/benchmark/02_city_street.jpg)](docs/showcase/benchmark/02_city_street.jpg) | [![4B JSON-only](docs/showcase/benchmark/citystreet_4b.png)](docs/showcase/benchmark/citystreet_4b.png)<br>**Local 4B (JSON-only)** · MAE `10.1956` · SSIM `0.7600` |
+| [![Original CityStreet](docs/showcase/benchmark/02_city_street.jpg)](docs/showcase/benchmark/02_city_street.jpg) | [![9B Qwythos V2](docs/showcase/benchmark/citystreet_9b.png)](docs/showcase/benchmark/citystreet_9b.png)<br>**Local 9B (`Qwythos V2`)** · MAE `9.9648` · SSIM `0.7756` |
+| [![Original CityStreet](docs/showcase/benchmark/02_city_street.jpg)](docs/showcase/benchmark/02_city_street.jpg) | [![Cloud Flash](docs/showcase/benchmark/citystreet_flash.png)](docs/showcase/benchmark/citystreet_flash.png)<br>**Cloud Flash (`M3.1`)** · **MAE `9.6334` · SSIM `0.7671`** |
 
 - **Technical Release Report**: Read the full [English Technical Report](docs/reports/RELEASE_REPORT_EN.md) ([中文技术报告](docs/reports/RELEASE_REPORT_ZH.md)) covering physical brushes, Scene IR reconstruction (`MAE 6.524 → 3.428`, `SSIM 0.8907`), and M3.8.1 cross-model findings.
 - **Photo Reconstruction & Scene IR**: See [docs/process/PHOTO_RECONSTRUCTION_PLAN.md](docs/process/PHOTO_RECONSTRUCTION_PLAN.md) and [docs/process/PHOTO_RECONSTRUCTION_ITERATION_LOG.md](docs/process/PHOTO_RECONSTRUCTION_ITERATION_LOG.md) for the architecture and benchmark iteration log.

@@ -41,16 +41,22 @@ The core engine, Web Studio, and automated multi-model evaluation pipeline are a
 **Outdoor Portrait (`OutdoorPortrait`)**
 ![OutdoorPortrait 5-way comparison](../showcase/benchmark/portrait_5way_compare.png)
 
-| Original | Pure Algo (A2) | Local 4B (JSON-only) | Local 9B (`Qwythos V2`) | Cloud Flash (`M3.1`) |
-| :---: | :---: | :---: | :---: | :---: |
-| [![Original](../showcase/benchmark/01_outdoor_portrait.jpg)](../showcase/benchmark/01_outdoor_portrait.jpg) | [![Pure Algo A2](../showcase/benchmark/portrait_a2.png)](../showcase/benchmark/portrait_a2.png) | [![Local 4B](../showcase/benchmark/portrait_4b.png)](../showcase/benchmark/portrait_4b.png) | [![Local 9B](../showcase/benchmark/portrait_9b.png)](../showcase/benchmark/portrait_9b.png) | [![Cloud Flash](../showcase/benchmark/portrait_flash.png)](../showcase/benchmark/portrait_flash.png) |
+| Original (Reference) | Model Output (Click any image to zoom) |
+| :---: | :---: |
+| [![Original](../showcase/benchmark/01_outdoor_portrait.jpg)](../showcase/benchmark/01_outdoor_portrait.jpg) | [![Pure Algo A2](../showcase/benchmark/portrait_a2.png)](../showcase/benchmark/portrait_a2.png)<br>**Pure Algo (A2)** · MAE `1.7448` · SSIM `0.9709` |
+| [![Original](../showcase/benchmark/01_outdoor_portrait.jpg)](../showcase/benchmark/01_outdoor_portrait.jpg) | [![Local 4B](../showcase/benchmark/portrait_4b.png)](../showcase/benchmark/portrait_4b.png)<br>**Local 4B (JSON-only)** · MAE `1.7610` · SSIM `0.9692` |
+| [![Original](../showcase/benchmark/01_outdoor_portrait.jpg)](../showcase/benchmark/01_outdoor_portrait.jpg) | [![Local 9B](../showcase/benchmark/portrait_9b.png)](../showcase/benchmark/portrait_9b.png)<br>**Local 9B (`Qwythos V2`)** · **MAE `1.6789` · SSIM `0.9706`** |
+| [![Original](../showcase/benchmark/01_outdoor_portrait.jpg)](../showcase/benchmark/01_outdoor_portrait.jpg) | [![Cloud Flash](../showcase/benchmark/portrait_flash.png)](../showcase/benchmark/portrait_flash.png)<br>**Cloud Flash (`M3.1`)** · MAE `1.7663` · SSIM `0.9704` |
 
 **City Street (`CityStreet`)**
 ![CityStreet 5-way comparison](../showcase/benchmark/citystreet_5way_compare.png)
 
-| Original | Pure Algo (A2) | Local 4B (JSON-only) | Local 9B (`Qwythos V2`) | Cloud Flash (`M3.1`) |
-| :---: | :---: | :---: | :---: | :---: |
-| [![Original](../showcase/benchmark/02_city_street.jpg)](../showcase/benchmark/02_city_street.jpg) | [![Pure Algo A2](../showcase/benchmark/citystreet_a2.png)](../showcase/benchmark/citystreet_a2.png) | [![Local 4B](../showcase/benchmark/citystreet_4b.png)](../showcase/benchmark/citystreet_4b.png) | [![Local 9B](../showcase/benchmark/citystreet_9b.png)](../showcase/benchmark/citystreet_9b.png) | [![Cloud Flash](../showcase/benchmark/citystreet_flash.png)](../showcase/benchmark/citystreet_flash.png) |
+| Original (Reference) | Model Output (Click any image to zoom) |
+| :---: | :---: |
+| [![Original](../showcase/benchmark/02_city_street.jpg)](../showcase/benchmark/02_city_street.jpg) | [![Pure Algo A2](../showcase/benchmark/citystreet_a2.png)](../showcase/benchmark/citystreet_a2.png)<br>**Pure Algo (A2)** · MAE `9.8947` · SSIM `0.7835` |
+| [![Original](../showcase/benchmark/02_city_street.jpg)](../showcase/benchmark/02_city_street.jpg) | [![Local 4B](../showcase/benchmark/citystreet_4b.png)](../showcase/benchmark/citystreet_4b.png)<br>**Local 4B (JSON-only)** · MAE `10.1956` · SSIM `0.7600` |
+| [![Original](../showcase/benchmark/02_city_street.jpg)](../showcase/benchmark/02_city_street.jpg) | [![Local 9B](../showcase/benchmark/citystreet_9b.png)](../showcase/benchmark/citystreet_9b.png)<br>**Local 9B (`Qwythos V2`)** · MAE `9.9648` · SSIM `0.7756` |
+| [![Original](../showcase/benchmark/02_city_street.jpg)](../showcase/benchmark/02_city_street.jpg) | [![Cloud Flash](../showcase/benchmark/citystreet_flash.png)](../showcase/benchmark/citystreet_flash.png)<br>**Cloud Flash (`M3.1`)** · **MAE `9.6334` · SSIM `0.7671`** |
 
 Using two real photographs (`OutdoorPortrait` and `CityStreet`) under a strict `[0, 1]` coordinate protocol and calibrated `~169 KB` gzip budget, we ablated **V0 (grid error text only — pure JSON writing)**, **V1 (vision + JSON)**, and **V2 (vision + error grid + JSON)**:
 

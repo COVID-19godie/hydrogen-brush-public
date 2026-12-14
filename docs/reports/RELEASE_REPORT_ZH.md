@@ -41,16 +41,22 @@
 **户外人像（`OutdoorPortrait`）**
 ![OutdoorPortrait 5-way comparison](../showcase/benchmark/portrait_5way_compare.png)
 
-| 原图 | 纯算法基线（A2） | 本地 4B（仅写 JSON） | 本地 9B（`Qwythos V2`） | 云端 Flash（`M3.1`） |
-| :---: | :---: | :---: | :---: | :---: |
-| [![原图](../showcase/benchmark/01_outdoor_portrait.jpg)](../showcase/benchmark/01_outdoor_portrait.jpg) | [![纯算法 A2](../showcase/benchmark/portrait_a2.png)](../showcase/benchmark/portrait_a2.png) | [![本地 4B](../showcase/benchmark/portrait_4b.png)](../showcase/benchmark/portrait_4b.png) | [![本地 9B](../showcase/benchmark/portrait_9b.png)](../showcase/benchmark/portrait_9b.png) | [![云端 Flash](../showcase/benchmark/portrait_flash.png)](../showcase/benchmark/portrait_flash.png) |
+| 原图（Reference） | 模型重构结果（点击任意单图可放大） |
+| :---: | :---: |
+| [![原图](../showcase/benchmark/01_outdoor_portrait.jpg)](../showcase/benchmark/01_outdoor_portrait.jpg) | [![纯算法 A2](../showcase/benchmark/portrait_a2.png)](../showcase/benchmark/portrait_a2.png)<br>**纯算法基线（A2）** · MAE `1.7448` · SSIM `0.9709` |
+| [![原图](../showcase/benchmark/01_outdoor_portrait.jpg)](../showcase/benchmark/01_outdoor_portrait.jpg) | [![本地 4B](../showcase/benchmark/portrait_4b.png)](../showcase/benchmark/portrait_4b.png)<br>**本地 4B（仅写 JSON）** · MAE `1.7610` · SSIM `0.9692` |
+| [![原图](../showcase/benchmark/01_outdoor_portrait.jpg)](../showcase/benchmark/01_outdoor_portrait.jpg) | [![本地 9B](../showcase/benchmark/portrait_9b.png)](../showcase/benchmark/portrait_9b.png)<br>**本地 9B（`Qwythos V2`）** · **MAE `1.6789` · SSIM `0.9706`** |
+| [![原图](../showcase/benchmark/01_outdoor_portrait.jpg)](../showcase/benchmark/01_outdoor_portrait.jpg) | [![云端 Flash](../showcase/benchmark/portrait_flash.png)](../showcase/benchmark/portrait_flash.png)<br>**云端 Flash（`M3.1`）** · MAE `1.7663` · SSIM `0.9704` |
 
 **城市街景（`CityStreet`）**
 ![CityStreet 5-way comparison](../showcase/benchmark/citystreet_5way_compare.png)
 
-| 原图 | 纯算法基线（A2） | 本地 4B（仅写 JSON） | 本地 9B（`Qwythos V2`） | 云端 Flash（`M3.1`） |
-| :---: | :---: | :---: | :---: | :---: |
-| [![原图](../showcase/benchmark/02_city_street.jpg)](../showcase/benchmark/02_city_street.jpg) | [![纯算法 A2](../showcase/benchmark/citystreet_a2.png)](../showcase/benchmark/citystreet_a2.png) | [![本地 4B](../showcase/benchmark/citystreet_4b.png)](../showcase/benchmark/citystreet_4b.png) | [![本地 9B](../showcase/benchmark/citystreet_9b.png)](../showcase/benchmark/citystreet_9b.png) | [![云端 Flash](../showcase/benchmark/citystreet_flash.png)](../showcase/benchmark/citystreet_flash.png) |
+| 原图（Reference） | 模型重构结果（点击任意单图可放大） |
+| :---: | :---: |
+| [![原图](../showcase/benchmark/02_city_street.jpg)](../showcase/benchmark/02_city_street.jpg) | [![纯算法 A2](../showcase/benchmark/citystreet_a2.png)](../showcase/benchmark/citystreet_a2.png)<br>**纯算法基线（A2）** · MAE `9.8947` · SSIM `0.7835` |
+| [![原图](../showcase/benchmark/02_city_street.jpg)](../showcase/benchmark/02_city_street.jpg) | [![本地 4B](../showcase/benchmark/citystreet_4b.png)](../showcase/benchmark/citystreet_4b.png)<br>**本地 4B（仅写 JSON）** · MAE `10.1956` · SSIM `0.7600` |
+| [![原图](../showcase/benchmark/02_city_street.jpg)](../showcase/benchmark/02_city_street.jpg) | [![本地 9B](../showcase/benchmark/citystreet_9b.png)](../showcase/benchmark/citystreet_9b.png)<br>**本地 9B（`Qwythos V2`）** · MAE `9.9648` · SSIM `0.7756` |
+| [![原图](../showcase/benchmark/02_city_street.jpg)](../showcase/benchmark/02_city_street.jpg) | [![云端 Flash](../showcase/benchmark/citystreet_flash.png)](../showcase/benchmark/citystreet_flash.png)<br>**云端 Flash（`M3.1`）** · **MAE `9.6334` · SSIM `0.7671`** |
 
 我们在两张真实照片（`OutdoorPortrait` 与 `CityStreet`）上，严格校准 `[0, 1]` 坐标协议与 `~169 KB` gzip 预算，对比了 **V0（纯误差网格文本，模型只读文本写 JSON）**、**V1（纯视觉看图写 JSON）** 和 **V2（视觉 + 网格写 JSON）**：
 

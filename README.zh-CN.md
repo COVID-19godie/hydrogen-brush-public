@@ -54,18 +54,22 @@ Hydrogen 是一个可编程绘画引擎。AI 可以用画笔铺色、塑形、�
 ### 1. 户外人像（`OutdoorPortrait`）
 ![OutdoorPortrait 5-way comparison](docs/showcase/benchmark/portrait_5way_compare.png)
 
-| 原图 | 纯算法基线（A2） | 本地 4B（仅写 JSON） | 本地 9B（`Qwythos V2`） | 云端 Flash（`M3.1`） |
-| :---: | :---: | :---: | :---: | :---: |
-| [![原图](docs/showcase/benchmark/01_outdoor_portrait.jpg)](docs/showcase/benchmark/01_outdoor_portrait.jpg) | [![纯算法 A2](docs/showcase/benchmark/portrait_a2.png)](docs/showcase/benchmark/portrait_a2.png) | [![本地 4B](docs/showcase/benchmark/portrait_4b.png)](docs/showcase/benchmark/portrait_4b.png) | [![本地 9B](docs/showcase/benchmark/portrait_9b.png)](docs/showcase/benchmark/portrait_9b.png) | [![云端 Flash](docs/showcase/benchmark/portrait_flash.png)](docs/showcase/benchmark/portrait_flash.png) |
-| Reference | MAE `1.7448` · SSIM `0.9709` | MAE `1.7610` · SSIM `0.9692` | **MAE `1.6789` · SSIM `0.9706`** | MAE `1.7663` · SSIM `0.9704` |
+| 原图（Reference） | 模型重构结果（点击任意单图可放大） |
+| :---: | :---: |
+| [![原图](docs/showcase/benchmark/01_outdoor_portrait.jpg)](docs/showcase/benchmark/01_outdoor_portrait.jpg) | [![纯算法 A2](docs/showcase/benchmark/portrait_a2.png)](docs/showcase/benchmark/portrait_a2.png)<br>**纯算法基线（A2）** · MAE `1.7448` · SSIM `0.9709` |
+| [![原图](docs/showcase/benchmark/01_outdoor_portrait.jpg)](docs/showcase/benchmark/01_outdoor_portrait.jpg) | [![本地 4B](docs/showcase/benchmark/portrait_4b.png)](docs/showcase/benchmark/portrait_4b.png)<br>**本地 4B（仅写 JSON）** · MAE `1.7610` · SSIM `0.9692` |
+| [![原图](docs/showcase/benchmark/01_outdoor_portrait.jpg)](docs/showcase/benchmark/01_outdoor_portrait.jpg) | [![本地 9B](docs/showcase/benchmark/portrait_9b.png)](docs/showcase/benchmark/portrait_9b.png)<br>**本地 9B（`Qwythos V2`）** · **MAE `1.6789` · SSIM `0.9706`** |
+| [![原图](docs/showcase/benchmark/01_outdoor_portrait.jpg)](docs/showcase/benchmark/01_outdoor_portrait.jpg) | [![云端 Flash](docs/showcase/benchmark/portrait_flash.png)](docs/showcase/benchmark/portrait_flash.png)<br>**云端 Flash（`M3.1`）** · MAE `1.7663` · SSIM `0.9704` |
 
 ### 2. 城市街景（`CityStreet`）
 ![CityStreet 5-way comparison](docs/showcase/benchmark/citystreet_5way_compare.png)
 
-| 原图 | 纯算法基线（A2） | 本地 4B（仅写 JSON） | 本地 9B（`Qwythos V2`） | 云端 Flash（`M3.1`） |
-| :---: | :---: | :---: | :---: | :---: |
-| [![原图](docs/showcase/benchmark/02_city_street.jpg)](docs/showcase/benchmark/02_city_street.jpg) | [![纯算法 A2](docs/showcase/benchmark/citystreet_a2.png)](docs/showcase/benchmark/citystreet_a2.png) | [![本地 4B](docs/showcase/benchmark/citystreet_4b.png)](docs/showcase/benchmark/citystreet_4b.png) | [![本地 9B](docs/showcase/benchmark/citystreet_9b.png)](docs/showcase/benchmark/citystreet_9b.png) | [![云端 Flash](docs/showcase/benchmark/citystreet_flash.png)](docs/showcase/benchmark/citystreet_flash.png) |
-| Reference | MAE `9.8947` · SSIM `0.7835` | MAE `10.1956` · SSIM `0.7600` | MAE `9.9648` · SSIM `0.7756` | **MAE `9.6334` · SSIM `0.7671`** |
+| 原图（Reference） | 模型重构结果（点击任意单图可放大） |
+| :---: | :---: |
+| [![原图](docs/showcase/benchmark/02_city_street.jpg)](docs/showcase/benchmark/02_city_street.jpg) | [![纯算法 A2](docs/showcase/benchmark/citystreet_a2.png)](docs/showcase/benchmark/citystreet_a2.png)<br>**纯算法基线（A2）** · MAE `9.8947` · SSIM `0.7835` |
+| [![原图](docs/showcase/benchmark/02_city_street.jpg)](docs/showcase/benchmark/02_city_street.jpg) | [![本地 4B](docs/showcase/benchmark/citystreet_4b.png)](docs/showcase/benchmark/citystreet_4b.png)<br>**本地 4B（仅写 JSON）** · MAE `10.1956` · SSIM `0.7600` |
+| [![原图](docs/showcase/benchmark/02_city_street.jpg)](docs/showcase/benchmark/02_city_street.jpg) | [![本地 9B](docs/showcase/benchmark/citystreet_9b.png)](docs/showcase/benchmark/citystreet_9b.png)<br>**本地 9B（`Qwythos V2`）** · MAE `9.9648` · SSIM `0.7756` |
+| [![原图](docs/showcase/benchmark/02_city_street.jpg)](docs/showcase/benchmark/02_city_street.jpg) | [![云端 Flash](docs/showcase/benchmark/citystreet_flash.png)](docs/showcase/benchmark/citystreet_flash.png)<br>**云端 Flash（`M3.1`）** · **MAE `9.6334` · SSIM `0.7671`** |
 
 - **完整技术报告**：[中文技术报告（含论坛精华短帖）](docs/reports/RELEASE_REPORT_ZH.md) · [English Technical Report](docs/reports/RELEASE_REPORT_EN.md)
 - **工程与实验复盘**：[照片重建架构计划](docs/process/PHOTO_RECONSTRUCTION_PLAN.md) · [M3.8.1 迭代日志](docs/process/PHOTO_RECONSTRUCTION_ITERATION_LOG.md)
