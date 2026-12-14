@@ -36,6 +36,8 @@ The core engine, Web Studio, and automated multi-model evaluation pipeline are a
 
 #### Visual Comparison (Click any canvas to zoom in to full resolution)
 
+![Multi-Model Capability Radar](../showcase/benchmark/model_radar_compare.png)
+
 **Outdoor Portrait (`OutdoorPortrait`)**
 ![OutdoorPortrait 5-way comparison](../showcase/benchmark/portrait_5way_compare.png)
 

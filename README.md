@@ -61,6 +61,8 @@ Choose balanced, contours or texture. Read the last JSON line for keep or stop. 
 ### Visual Comparison: Original vs. Pure Algo vs. 4B vs. 9B vs. Cloud Flash
 Click any individual canvas in the tables below to inspect the full-resolution render on GitHub.
 
+![Multi-Model Capability Radar](docs/showcase/benchmark/model_radar_compare.png)
+
 #### 1. Outdoor Portrait (`OutdoorPortrait`)
 ![OutdoorPortrait 5-way comparison](docs/showcase/benchmark/portrait_5way_compare.png)
 

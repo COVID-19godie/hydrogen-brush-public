@@ -36,6 +36,8 @@
 
 #### 实测效果对比（点击任意单张画布可放大查看原图细节）
 
+![多模型能力雷达图](../showcase/benchmark/model_radar_compare.png)
+
 **户外人像（`OutdoorPortrait`）**
 ![OutdoorPortrait 5-way comparison](../showcase/benchmark/portrait_5way_compare.png)
 

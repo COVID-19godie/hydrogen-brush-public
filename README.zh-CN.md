@@ -49,6 +49,8 @@ Hydrogen 是一个可编程绘画引擎。AI 可以用画笔铺色、塑形、�
 
 > 点击下方表格中的任意单张画布，均可直接放大查看无损原图细节。
 
+![多模型能力雷达图](docs/showcase/benchmark/model_radar_compare.png)
+
 ### 1. 户外人像（`OutdoorPortrait`）
 ![OutdoorPortrait 5-way comparison](docs/showcase/benchmark/portrait_5way_compare.png)
 
