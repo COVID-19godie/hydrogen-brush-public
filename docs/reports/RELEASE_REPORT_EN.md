@@ -34,6 +34,12 @@ The core engine, Web Studio, and automated multi-model evaluation pipeline are a
 
 ### 3. Local 4B/9B vs. Cloud VLM Benchmarks (`92` logged runs, [benchmarks/leaderboard.json](../../benchmarks/leaderboard.json))
 
+#### Quick Glossary
+- **MAE (Mean Absolute Error, ↓ lower is better)**: Average per-pixel RGB difference (0–255 scale) against the original photo. `0` is identical; `1.68` means `<0.7%` average color error.
+- **SSIM (Structural Similarity, ↑ higher is better, 0–1)**: Perceptual metric measuring luminance, contrast, and structural contours (`0.97` on portraits = near-exact structure; `0.77+` on dense city streets = crisp architectural layout).
+- **Pure Algo (A2)**: Our **zero-AI-inference baseline**—reconstructing the image purely via local math & DCT compression under the exact same `~169 KB` gzip budget. Any AI model must beat `A2` to prove real value-add.
+- **V0 / V1 / V2**: `V0` = blind text-only (model reads error stats & writes JSON); `V1` = vision + JSON; `V2` = vision + error grid + JSON.
+
 #### Visual Comparison (Click any canvas to zoom in to full resolution)
 
 ![Multi-Model Capability Radar](../showcase/benchmark/model_radar_compare.png)
@@ -71,7 +77,10 @@ Using two real photographs (`OutdoorPortrait` and `CityStreet`) under a strict `
 | CityStreet | Local Qwythos-9B-v2 (9B) | V0 (JSON-only) | 10.0153 | **0.7717** | `-0.0838` |
 | CityStreet | Local Qwen3-4B (4B Text) | V0 (JSON-only) | 10.1956 | 0.7600 | `-0.2641` |
 
-> **Key Insight**: Once image information is properly reduced into structured summaries and the model stays in its JSON comfort zone, **a 4B text-only model already rivals larger cloud models on structured portraits**. On dense, high-frequency street scenes, visual feedback (`V1/V2`) helps larger VLMs allocate geometric primitives to high-value ROIs (`+0.28` to `+0.30` MAE gain over the algorithmic baseline).
+> **Key Insight — Is There a Real Gain Over Pure Math?**
+> 1. **Yes, when visual feedback is present**: On `OutdoorPortrait`, local **9B VLM (`V2`)** beats `A2` by **`+0.0731` MAE** (`1.6789`). On complex `CityStreet`, cloud **MiniMax M3.1-Flash (`V1/V2`)** beats `A2` by **`+0.2781` to `+0.2981` MAE** by allocating primitives to high-frequency architectural ROIs.
+> 2. **Blind text-only small models (`V0`) still trail `A2`**: Without vision, `4B` trails `A2` on `CityStreet` (`-0.2641`) and slightly on `OutdoorPortrait` (`-0.0090`).
+> 3. **Why this validates the roadmap**: Every model tested here is **100% Zero-shot**—none were ever trained to write `Scene IR` JSON. Yet adding vision already beats `A2`, demonstrating massive headroom once models are explicitly trained via **SFT / RLVR** on this engine.
 
 ---
 

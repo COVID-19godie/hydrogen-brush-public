@@ -61,6 +61,11 @@ Choose balanced, contours or texture. Read the last JSON line for keep or stop. 
 ### Visual Comparison: Original vs. Pure Algo vs. 4B vs. 9B vs. Cloud Flash
 Click any individual canvas in the tables below to inspect the full-resolution render on GitHub.
 
+> **Quick Glossary & Key Takeaway**
+> - **MAE (↓ lower is better)**: Average per-pixel RGB color error (0–255). **SSIM (↑ higher is better, 0–1)**: Structural similarity to the original photo.
+> - **Pure Algo (A2)**: Zero-AI-inference pure-math/DCT baseline at the same `~169 KB` budget.
+> - **Real Gain (Zero-shot)**: Even without any fine-tuning on `Scene IR` JSON, **9B VLM (`V2`)** beats `A2` on `OutdoorPortrait` (`+0.0731` MAE), and **Cloud Flash (`V1/V2`)** beats `A2` on `CityStreet` (`+0.28` to `+0.30` MAE)—while blind `V0` 4B still trails `A2`, highlighting huge upside for future SFT/RLVR training.
+
 ![Multi-Model Capability Radar](docs/showcase/benchmark/model_radar_compare.png)
 
 #### 1. Outdoor Portrait (`OutdoorPortrait`)
