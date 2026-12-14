@@ -75,16 +75,18 @@ Using two real photographs (`OutdoorPortrait` and `CityStreet`) under a strict `
 
 ---
 
-## 3. Long-Term Roadmap: Training Next-Gen Image Models by Teaching Them to Write JSON ([LONG_TERM_ROADMAP.md](../LONG_TERM_ROADMAP.md))
+## 3. Future Outlook: Training Next-Generation Image Models by Teaching Them to Write JSON ([LONG_TERM_ROADMAP.md](../LONG_TERM_ROADMAP.md))
 
-The core `engine/` is now frozen and minimal. Future work focuses on an outer **Visual Imagination & Construction Layer** and a new model-training paradigm:
+The core `engine/` is now frozen and minimal. Looking ahead, Hydrogen Brush is designed to serve as a **training and evaluation substrate for a new class of controllable, editable image generation models**:
 
-1. **Training New Models Only Requires Teaching Them to Write JSON**:
-   - Instead of predicting raw pixels or VQ tokens, next-gen generative models only need to learn how to emit structured **Scene IR + brush-action JSON**—a format naturally suited to LLM pretraining, tool use, and reinforcement learning (using deterministic physics-engine render metrics as rewards).
-2. **Two-Tier Reusable Dictionaries (Structure/Lighting + Texture/Stroke)**:
-   - Offline extraction from completed painting traces will build interpretable templates for perspective/lighting proportions and reusable stroke recipes, so models compose scenes with high-level JSON blocks rather than hand-computing thousands of coordinates.
-3. **"Large-Model Brain + Small-Model Hands" for Reference-Free Original Creation**:
-   - A high-level model plans composition, lighting, and palettes, while lightweight conditional generators handle broad fills and textures, checked by a dual-track reference-free critic—ultimately producing a **Visual Action Trajectory Dataset** for controllable, photorealistic original painting.
+1. **JSON-Native Image Generation (Staying in the LLM Comfort Zone)**:
+   - Instead of training massive pixel diffusion or VQ-token decoders, **training a new generative model only requires teaching it to emit structured Scene IR + brush-action JSON**—keeping the model in its natural text/reasoning comfort zone while the physics engine handles rasterization.
+2. **Deterministic Physics Engine as a Verifiable RL Reward (RLVR)**:
+   - Just as unit tests and compilers unlocked verifiable reinforcement learning for code and math, Hydrogen Brush evaluates every JSON action deterministically (`MAE`, `SSIM`, `Edge F1`, ROI residual gain, and gzip compactness)—making it an ideal environment for GRPO/PPO fine-tuning.
+3. **Human `.ora` Handoffs as Causal Preference Data (SFT / DPO)**:
+   - Every `undo`, `edit_region`, and human Krita/MyPaint edit (`--from-ora`) records a causal `(intent → JSON action → rendered delta → human fix)` trajectory, building a **Visual Action Trajectory Dataset** for interactive creative alignment.
+4. **Two-Tier Dictionaries + "Large-Model Brain, Small-Model Hands"**:
+   - Offline-extracted structure/lighting and stroke/texture dictionaries paired with lightweight local stroke generators will bridge the gap from faithful reconstruction to **reference-free, photorealistic original creation**.
 
 ---
 

@@ -88,6 +88,19 @@ Click any individual canvas in the tables below to inspect the full-resolution r
 - **Multi-Model Leaderboard**: `92` benchmark runs are recorded in [benchmarks/leaderboard.json](benchmarks/leaderboard.json) and visualized in `studio_web/`.
 - **Showcase Sessions**: Sample outputs (`ink_08_full_painting`, `open_oil_158244614_v2`, `portrait1214`) are included under `sessions/`.
 
+## 🔮 Future Outlook: Training Next-Generation Image Generation Models
+
+Hydrogen Brush is not only a painting engine—it is designed as a **training & evaluation environment for a new paradigm of controllable, editable image generation models**:
+
+1. **JSON-Native Image Generation (No Pixel/VQ Decoder Needed)**:
+   - By compressing images into `Scene IR` and physical brush commands, **training a new generative model only requires teaching it to emit structured JSON**—staying completely inside a language model's comfort zone while the deterministic physics engine handles rasterization.
+2. **Verifiable Reinforcement Learning (RLVR) with a Physics Engine**:
+   - Just as unit tests enabled reasoning RL in code and math, rendering a model's JSON through Hydrogen Brush yields **exact, verifiable rewards** (`MAE`, `SSIM`, `Edge F1`, stroke efficiency, and gzip compactness) for GRPO/PPO training.
+3. **Human `.ora` Edits as Causal Preference Data (SFT / DPO)**:
+   - Every `undo`, `edit_region`, and human Krita/MyPaint adjustment (`--from-ora`) creates a causal `(intent → JSON action → rendered delta → human correction)` trajectory for training interactive creative agents.
+4. **Two-Tier Dictionaries + "Large-Model Brain, Small-Model Hands"**:
+   - Combining offline-extracted structure/lighting and stroke/texture dictionaries with lightweight local stroke generators to scale from photo reconstruction to reference-free original artwork ([LONG_TERM_ROADMAP.md](docs/LONG_TERM_ROADMAP.md)).
+
 ## Study notes
 
 The original experiment used a 724 × 900 analysis canvas. Across the saved stages shown on the cover, mean absolute RGB error fell from 15.747 to 6.778 and edge F1 rose from 11.45% to 83.63%. These results describe one experiment. The viewer uses a different reproduction for comparison, so a new run with the bundled image will differ.
