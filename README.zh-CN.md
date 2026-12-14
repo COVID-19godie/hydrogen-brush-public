@@ -1,6 +1,6 @@
 # Hydrogen — 让 AI 逐笔绘画，让画师接着创作
 
-[画师手册](docs/ARTIST_GUIDE.md) · [English README](README.md) · [署名与商业合作](COMMERCIAL_AND_ATTRIBUTION.md)
+[English README](README.md) · [中文技术报告](docs/reports/RELEASE_REPORT_ZH.md) · [画师手册](docs/ARTIST_GUIDE.md) · [署名与商业合作](COMMERCIAL_AND_ATTRIBUTION.md)
 
 Hydrogen 是一个可编程绘画引擎。AI 可以用画笔铺色、塑形、调整光影。画师可以在 Krita、MyPaint 或 GIMP 中打开分层的 `.ora` 工程，修改其中一层，再交给 AI 继续画。
 
@@ -41,8 +41,9 @@ Hydrogen 是一个可编程绘画引擎。AI 可以用画笔铺色、塑形、�
 
 ## 📊 过程公开与多模型跑分榜单
 
+- **完整技术报告**：[中文技术报告（含论坛精华短帖）](docs/reports/RELEASE_REPORT_ZH.md) · [English Technical Report](docs/reports/RELEASE_REPORT_EN.md)
 - **工程与实验复盘**：[照片重建架构计划](docs/process/PHOTO_RECONSTRUCTION_PLAN.md) · [M3.8.1 迭代日志](docs/process/PHOTO_RECONSTRUCTION_ITERATION_LOG.md)
-- **多模型跑分数据**：[benchmarks/leaderboard.json](benchmarks/leaderboard.json)（可在 `studio_web/` 中启动可视化榜单界面查看）
+- **多模型跑分数据**：[benchmarks/leaderboard.json](benchmarks/leaderboard.json)（已收录 `92` 组评测，可在 `studio_web/` 启动可视化榜单查看）
 - **精选作品存档**：`sessions/` 下保留了水墨（`ink_08_full_painting`）、油画（`open_oil_158244614_v2`）与人像重建（`portrait1214`）的成品与延时视频。
 
 ---

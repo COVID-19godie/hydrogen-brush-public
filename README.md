@@ -1,6 +1,6 @@
 # Hydrogen · A painting engine for AI artists
 
-[Try the interactive study](https://covid-19godie.github.io/hydrogen-brush/) · [Watch the 18-second replay](https://covid-19godie.github.io/hydrogen-brush/study.mp4) · [中文说明](README.zh-CN.md) · [画师手册](docs/ARTIST_GUIDE.md) · [Attribution & Commercial](COMMERCIAL_AND_ATTRIBUTION.md)
+[Try the interactive study](https://covid-19godie.github.io/hydrogen-brush/) · [Watch the 18-second replay](https://covid-19godie.github.io/hydrogen-brush/study.mp4) · [中文说明](README.zh-CN.md) · [Technical Report](docs/reports/RELEASE_REPORT_EN.md) · [Attribution & Commercial](COMMERCIAL_AND_ATTRIBUTION.md)
 
 Give an agent a brush and an undo button. Hydrogen paints stroke by stroke and saves a layered OpenRaster file that an artist can continue in Krita, MyPaint or GIMP.
 
@@ -19,8 +19,8 @@ The oil pipeline plans paths for seven techniques, simulates wet paint pickup an
 The following setup targets Apple Silicon macOS with Xcode Command Line Tools and Homebrew under /opt/homebrew. The native library paths currently assume that layout. Use Python 3.11 or newer.
 
 ```sh
-git clone https://github.com/COVID-19godie/hydrogen-brush.git
-cd hydrogen-brush
+git clone https://github.com/COVID-19godie/hydrogen-brush-public.git
+cd hydrogen-brush-public
 brew install uv libmypaint mypaint-brushes glib json-c
 uv sync --group dev
 cc -dynamiclib -O3 engine/_mypaint_bridge.c \
@@ -52,8 +52,9 @@ Choose balanced, contours or texture. Read the last JSON line for keep or stop. 
 
 ## Curated Process, Benchmarks & Web Studio
 
+- **Technical Release Report**: Read the full [English Technical Report](docs/reports/RELEASE_REPORT_EN.md) ([中文技术报告](docs/reports/RELEASE_REPORT_ZH.md)) covering physical brushes, Scene IR reconstruction (`MAE 6.524 → 3.428`, `SSIM 0.8907`), and M3.8.1 cross-model findings.
 - **Photo Reconstruction & Scene IR**: See [docs/process/PHOTO_RECONSTRUCTION_PLAN.md](docs/process/PHOTO_RECONSTRUCTION_PLAN.md) and [docs/process/PHOTO_RECONSTRUCTION_ITERATION_LOG.md](docs/process/PHOTO_RECONSTRUCTION_ITERATION_LOG.md) for the architecture and benchmark iteration log.
-- **Multi-Model Leaderboard**: Benchmark metrics are recorded in [benchmarks/leaderboard.json](benchmarks/leaderboard.json) and visualized in `studio_web/`.
+- **Multi-Model Leaderboard**: `92` benchmark runs are recorded in [benchmarks/leaderboard.json](benchmarks/leaderboard.json) and visualized in `studio_web/`.
 - **Showcase Sessions**: Sample outputs (`ink_08_full_painting`, `open_oil_158244614_v2`, `portrait1214`) are included under `sessions/`.
 
 ## Study notes
