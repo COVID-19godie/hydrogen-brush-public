@@ -6,7 +6,7 @@ Give an agent a brush and an undo button. Hydrogen paints stroke by stroke and s
 
 > **Core Philosophy — Dimensionality Reduction + JSON Comfort Zone + Physics Rendering**
 > - **Reduce image dimensionality**: Compress dense pixel canvases into compact `Scene IR` nodes, `<400`-token semantic summaries, and localized error grids.
-> - **Keep LLMs in their JSON comfort zone**: Instead of hallucinating raw RGB pixels, the model only plans and writes structured JSON—allowing even a **4B text-only local model (`Qwen3-4B`)** to reach `MAE 1.66–1.76 / SSIM 0.97` on portraits.
+> - **Keep LLMs in their JSON comfort zone**: Instead of hallucinating raw RGB pixels, the model acts as an Art Director emitting a compact decision JSON (`diagnosis`, `geometry_share`, `dct_quant_step`, and up to 3 `rois` focus boxes)—allowing even a **4B text-only local model (`Qwen3-4B`)** to reach `MAE 1.66–1.76 / SSIM 0.97` on portraits.
 > - **Offload rendering to physics**: `libmypaint`, xuan-paper ink physics, SDF curves, and 2D Gaussian splats handle deterministic rasterization.
 > - **Next-gen model training**: Training a new controllable image generator only requires teaching the model to write JSON against physics-engine feedback ([Roadmap](docs/LONG_TERM_ROADMAP.md)).
 

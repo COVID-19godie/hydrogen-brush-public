@@ -16,6 +16,20 @@ Mainstream AI image generators (diffusion and autoregressive visual tokenizers) 
 
 Because planning and physical rendering are cleanly decoupled, **even a 4B text-only local model (`Qwen3-4B`) writing pure JSON** achieved **`MAE 1.6633 / SSIM 0.9711`** (M3.8.1) and **`MAE 1.7610 / SSIM 0.9692`** (M3.8.1b) on real outdoor portraits!
 
+### What Does the Model Actually Do at Each Step? (3-Step Loop)
+To be completely transparent: the 4B/9B model does **not** hand-write 5,000 raw coordinates. Instead, it acts as the **Art Director**, while the deterministic engine acts as the **hands and brush**:
+1. **Step 1 (Dimensionality Reduction)**: The engine renders an initial base canvas and compresses the canvas-vs-reference gap into a 4×4 error grid (`V0` text-only reads only stats; `V1/V2` also see the reference and current render).
+2. **Step 2 (Model Emits a Compact Decision JSON)**: The model outputs just 4 planning fields—`diagnosis`, `geometry_share` (`0.0–0.85`), `dct_quant_step` (`1.5–3.5`), and up to 3 `[x0, y0, x1, y1]` focus boxes (`rois`):
+   ```json
+   {
+     "diagnosis": "Facial features and hair edges show high residual error; background is smooth",
+     "geometry_share": 0.25,
+     "dct_quant_step": 2.2,
+     "rois": [{"bbox": [0.32, 0.18, 0.65, 0.52], "priority": 1.0, "purpose": "eyes_face"}]
+   }
+   ```
+3. **Step 3 (Deterministic Execution & Rendering)**: Under the strict `~169 KB` gzip budget, the local `Scene IR` executor fits geometric primitives inside `rois`, binary-searches the remaining bytes into the global DCT frequency field, and renders the final lossless PNG. (In `brush_cli.py` freehand mode, the model emits `stroke`/`wash` paths, pressure, hex colors, and semantic `tag`s as JSON for `libmypaint` and xuan-paper physics to render.)
+
 ---
 
 ## 2. What Is Already Implemented
