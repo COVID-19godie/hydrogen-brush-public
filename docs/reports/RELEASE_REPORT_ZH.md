@@ -5,16 +5,16 @@
 
 ---
 
-## 一、核心思想：为什么连 4B 语言模型都能画出高保真作品？
+## 一、核心思想：把规划留在 JSON 里，把渲染交给物理引擎
 
-目前主流的 AI 生图（Diffusion / 自回归视觉 Token）都要求模型**直接在高维像素空间（或海量视觉 Patch 空间）做生成**。这不仅需要庞大的模型参数与算力，还导致成图变成一张“死图”——没有图层、没有笔触、无法局部返修。
+目前主流的像素空间 AI 生图（Diffusion / 自回归视觉 Token）通常要求模型**直接在高维像素空间（或海量视觉 Patch 空间）做生成**。这不仅需要庞大的模型参数与算力，而且通常输出一张扁平位图——没有图层、没有笔触、难以局部返修。
 
-**Hydrogen Brush** 换了一条完全不同的路，核心只有三句话：
+**Hydrogen Brush** 换了一条不同的路，核心只有三句话：
 1. **图像信息降维**：把高维噪声像素矩阵，压缩为人类和模型都能看懂的紧凑结构表示（`Scene IR`、`query_scene` `<400 token` 区域摘要与局部误差网格）。
 2. **让语言模型只待在“写 JSON”的舒适区**：语言模型不需要去“幻想”几百万个 RGB 像素，它只需要做自己最擅长的事——**读结构摘要、做规划、输出紧凑的 JSON 笔触/图元参数**。
 3. **把渲染交给确定性的物理与几何引擎**：`libmypaint` 物理笔刷动力学、宣纸水墨流体、亚像素 SDF 曲线、各向异性 2D 高斯图元与自适应三角网格求解器，负责全部连续光栅化、抗锯齿与物理材质光影。
 
-正因为把“审美/结构决策”和“物理渲染”彻底解耦，**哪怕是一个仅 4B 参数的本地纯文本小模型（`Qwen3-4B`）**，在只写 JSON 的设定下，也能在真实户外人像（`OutdoorPortrait`）上跑出 **`MAE 1.6633 / SSIM 0.9711`**（M3.8.1）和 **`MAE 1.7610 / SSIM 0.9692`**（M3.8.1b）的惊艳表现！
+正因为把“审美/结构决策”和“物理渲染”彻底解耦，**仅 4B 参数的本地纯文本小模型（`Qwen3-4B`）**在只写 JSON 的设定下即可驱动完整闭环，并在单人户外人像（`OutdoorPortrait`）上重建到 **`MAE 1.6633 / SSIM 0.9711`**（批次 `m381`）和 **`MAE 1.7610 / SSIM 0.9692`**（批次 `m381b`）——与同等字节预算下零 AI 的 DCT 基线（`1.7520` / `1.7448` MAE）处在同一区间。这证明了 JSON 原生接口是走得通的，但**还不能证明它已稳定胜过基线**（受控对比表与局限性见 2.3 节）。
 
 ### 模型每一步到底干了什么？（真实 3 步闭环拆解）
 很多人会好奇：4B / 9B 模型难道真的徒手盲写了 5,000 个高斯坐标吗？**不是的——模型扮演的是“总指挥”，引擎扮演“画笔与手脚”：**
@@ -46,15 +46,20 @@
 - **全局联合颜色求解 + 低贡献图元回收（M2.5）**：在 `536×674` 真实人像照片 `5000` 图元预算下，`AdaptiveMesh(512)` 铺底 + `Gaussian2D(4488)` 残差 + `12%` 低能量回收重投，将 `MAE` 从 `6.524` 降至 **`3.428`**（-47.5%），`SSIM` 从 `0.8331` 升至 **`0.8907`**（纯 NumPy/OpenCV 耗时 `40.91s`）。
 - **低 Token 语义闭环（M2.6）**：`tag_scene` 自动按五官/主体归类；AI 返修时通过 `query_scene`（`<400 token` 摘要）定位 `eyes` / `coat` 等区域，再用 `edit_region` 批量调色/删改并自动重放受影响的物理图层。
 
-### 3. 4B / 9B 本地小模型 vs 云端大模型实测（`92` 组跑分，[benchmarks/leaderboard.json](../../benchmarks/leaderboard.json)）
+### 3. 闭环 Scene IR 评测：当前证据（`92` 组跑分，[benchmarks/leaderboard.json](../../benchmarks/leaderboard.json)）
+
+两张真实照片（`OutdoorPortrait` 户外人像、`CityStreet` 城市街景），在 **≈165 KiB gzip（≈169 kB）载荷预算**下重建。所有模型均为 **Zero-shot**，未在 Scene IR JSON 上训练或微调。每行均标注 `benchmarks/leaderboard.json` 中的 run ID。
 
 #### 名词解释（降低阅读门槛）
-- **MAE（平均绝对误差，越低越好）**：生成图与原图逐像素 RGB 色差（0–255）的平均值。`0` 代表完全一致；`1.68` 意味着平均每像素仅差约 `0.66%`，肉眼几乎不可见。
-- **SSIM（结构相似性，越高越好，0–1）**：贴近人眼视觉的亮度、对比度与结构轮廓还原度。人像 `0.97` 代表五官和光影结构高度还原；复杂街景因高频纹理极多，`0.77` 以上已非常清晰。
-- **Pure Algo (A2)（纯算法基线）**：**零 AI 推理成本**的对照组——不调用任何语言模型，仅用本地纯数学与 DCT 压缩算法在相同 `~169 KB` 体积预算下重构图像，用来检验“AI 到底有没有带来真实增益”。
-- **V0 / V1 / V2**：`V0` = 模型不看图，仅读文字坐标写 JSON；`V1` = 模型直接看图写 JSON；`V2` = 模型同时看图 + 局部误差网格写 JSON。
+- **MAE（平均绝对误差，越低越好）**：生成图与原图逐像素 RGB 色差（0–255）的平均值。`0` 代表完全一致；`1.68` 意味着平均每像素仅差约 `0.66%`。
+- **SSIM（结构相似性，越高越好，0–1）**：贴近人眼视觉的亮度、对比度与结构轮廓还原度。
+- **A2（纯算法基线）**：**零 AI 推理成本**的对照组——不调用任何语言模型，仅用本地纯数学与 DCT 压缩算法在相同字节预算下重构图像。
+  - **A2**（批次 `m381`）：默认 DCT 量化步长（`A2_pure_DCT_v1`）。
+  - **A2-sweep**（批次 `m381b`）：用参考图按图选择 DCT 量化步长（人像 `q=2.2`、街景 `q=2.5`）——比默认 A2 更强的调优基线。
+- **输入模式**：`V0` = 模型不看图，仅读文字误差统计写 JSON；`V1` = 模型直接看图写 JSON；`V2` = 模型看图 + 4×4 局部误差网格写 JSON。
+- **批次**：`m381`（较早）与 `m381b`（修正 `[0, 1]` 坐标协议并加入闭环 gzip 校准后）。**只能在同一批次内比较数字。** 下表先列当前批次 `m381b`。
 
-#### 实测效果对比（点击任意单张画布可放大查看原图细节）
+#### 实测效果对比 — 批次 `m381b`（点击任意单张画布可放大查看原图细节）
 
 ![多模型能力雷达图](../showcase/benchmark/model_radar_compare.png)
 
@@ -63,44 +68,107 @@
 
 | 原图（Reference） | 模型重构结果（点击任意单图可放大） |
 | :---: | :---: |
-| [![原图](../showcase/benchmark/01_outdoor_portrait.jpg)](../showcase/benchmark/01_outdoor_portrait.jpg) | [![纯算法 A2](../showcase/benchmark/portrait_a2.png)](../showcase/benchmark/portrait_a2.png)<br>**纯算法基线（A2）** · MAE `1.7448` · SSIM `0.9709` |
-| [![原图](../showcase/benchmark/01_outdoor_portrait.jpg)](../showcase/benchmark/01_outdoor_portrait.jpg) | [![本地 4B](../showcase/benchmark/portrait_4b.png)](../showcase/benchmark/portrait_4b.png)<br>**本地 4B（仅写 JSON）** · MAE `1.7610` · SSIM `0.9692` |
-| [![原图](../showcase/benchmark/01_outdoor_portrait.jpg)](../showcase/benchmark/01_outdoor_portrait.jpg) | [![本地 9B](../showcase/benchmark/portrait_9b.png)](../showcase/benchmark/portrait_9b.png)<br>**本地 9B（`Qwythos V2`）** · **MAE `1.6789` · SSIM `0.9706`** |
-| [![原图](../showcase/benchmark/01_outdoor_portrait.jpg)](../showcase/benchmark/01_outdoor_portrait.jpg) | [![云端 Flash](../showcase/benchmark/portrait_flash.png)](../showcase/benchmark/portrait_flash.png)<br>**云端 Flash（`M3.1`）** · MAE `1.7663` · SSIM `0.9704` |
+| [![原图](../showcase/benchmark/01_outdoor_portrait.jpg)](../showcase/benchmark/01_outdoor_portrait.jpg) | [![纯算法 A2-sweep](../showcase/benchmark/portrait_a2.png)](../showcase/benchmark/portrait_a2.png)<br>**零 AI 基线（A2-sweep）** · MAE `1.7448` · SSIM `0.9709`<br>`m381b_A2sweep_OutdoorPortrait` |
+| [![原图](../showcase/benchmark/01_outdoor_portrait.jpg)](../showcase/benchmark/01_outdoor_portrait.jpg) | [![本地 4B 纯文本 V0](../showcase/benchmark/portrait_4b.png)](../showcase/benchmark/portrait_4b.png)<br>**本地 4B 纯文本（`V0`）** · MAE `1.7610` · SSIM `0.9692`<br>`m381b_V0_4B_L3_OutdoorPortrait_r01` |
+| [![原图](../showcase/benchmark/01_outdoor_portrait.jpg)](../showcase/benchmark/01_outdoor_portrait.jpg) | [![本地 9B 多模态 V2](../showcase/benchmark/portrait_9b.png)](../showcase/benchmark/portrait_9b.png)<br>**本地 9B 多模态（`V2`）** · MAE `1.6789` · SSIM `0.9706`<br>`m381b_V2_9B-V_L3_OutdoorPortrait_r01` |
+| [![原图](../showcase/benchmark/01_outdoor_portrait.jpg)](../showcase/benchmark/01_outdoor_portrait.jpg) | [![云端 M3.1-Flash V1](../showcase/benchmark/portrait_flash.png)](../showcase/benchmark/portrait_flash.png)<br>**云端 MiniMax M3.1-Flash（`V1`）** · MAE `1.7663` · SSIM `0.9704`<br>`m381b_V1_M3.1_L3_OutdoorPortrait_r01` |
 
 **城市街景（`CityStreet`）**
 ![CityStreet 5-way comparison](../showcase/benchmark/citystreet_5way_compare.png)
 
 | 原图（Reference） | 模型重构结果（点击任意单图可放大） |
 | :---: | :---: |
-| [![原图](../showcase/benchmark/02_city_street.jpg)](../showcase/benchmark/02_city_street.jpg) | [![纯算法 A2](../showcase/benchmark/citystreet_a2.png)](../showcase/benchmark/citystreet_a2.png)<br>**纯算法基线（A2）** · MAE `9.8947` · SSIM `0.7835` |
-| [![原图](../showcase/benchmark/02_city_street.jpg)](../showcase/benchmark/02_city_street.jpg) | [![本地 4B](../showcase/benchmark/citystreet_4b.png)](../showcase/benchmark/citystreet_4b.png)<br>**本地 4B（仅写 JSON）** · MAE `10.1956` · SSIM `0.7600` |
-| [![原图](../showcase/benchmark/02_city_street.jpg)](../showcase/benchmark/02_city_street.jpg) | [![本地 9B](../showcase/benchmark/citystreet_9b.png)](../showcase/benchmark/citystreet_9b.png)<br>**本地 9B（`Qwythos V2`）** · MAE `9.9648` · SSIM `0.7756` |
-| [![原图](../showcase/benchmark/02_city_street.jpg)](../showcase/benchmark/02_city_street.jpg) | [![云端 Flash](../showcase/benchmark/citystreet_flash.png)](../showcase/benchmark/citystreet_flash.png)<br>**云端 Flash（`M3.1`）** · **MAE `9.6334` · SSIM `0.7671`** |
+| [![原图](../showcase/benchmark/02_city_street.jpg)](../showcase/benchmark/02_city_street.jpg) | [![纯算法 A2-sweep](../showcase/benchmark/citystreet_a2.png)](../showcase/benchmark/citystreet_a2.png)<br>**零 AI 基线（A2-sweep）** · MAE `9.8947` · SSIM `0.7835`<br>`m381b_A2sweep_CityStreet` |
+| [![原图](../showcase/benchmark/02_city_street.jpg)](../showcase/benchmark/02_city_street.jpg) | [![本地 4B 纯文本 V0](../showcase/benchmark/citystreet_4b.png)](../showcase/benchmark/citystreet_4b.png)<br>**本地 4B 纯文本（`V0`）** · MAE `10.1956` · SSIM `0.7600`<br>`m381b_V0_4B_L3_CityStreet_r01` |
+| [![原图](../showcase/benchmark/02_city_street.jpg)](../showcase/benchmark/02_city_street.jpg) | [![本地 9B 多模态 V2](../showcase/benchmark/citystreet_9b.png)](../showcase/benchmark/citystreet_9b.png)<br>**本地 9B 多模态（`V2`）** · MAE `10.0080` · SSIM `0.7751`<br>`m381b_V2_9B-V_L3_CityStreet_r01` |
+| [![原图](../showcase/benchmark/02_city_street.jpg)](../showcase/benchmark/02_city_street.jpg) | [![云端 M3.1-Flash V2](../showcase/benchmark/citystreet_flash.png)](../showcase/benchmark/citystreet_flash.png)<br>**云端 MiniMax M3.1-Flash（`V2`）** · MAE `9.6334` · SSIM `0.7671`<br>`m381b_V2_M3.1_L3_CityStreet_r01` |
 
-我们在两张真实照片（`OutdoorPortrait` 与 `CityStreet`）上，严格校准 `[0, 1]` 坐标协议与 `~169 KB` gzip 预算，对比了 **V0（纯误差网格文本，模型只读文本写 JSON）**、**V1（纯视觉看图写 JSON）** 和 **V2（视觉 + 网格写 JSON）**：
+#### 受控结果 — 批次 `m381b`（当前协议）
 
-| 场景 | 模型 | 输入模式 | MAE (↓) | SSIM (↑) | 相对纯算法基线 A2 增益 |
-|---|---|---|:---:|:---:|:---:|
-| **OutdoorPortrait** | 本地 **Qwythos-9B-v2** (9B 多模态) | **V2 (视觉+网格)** | **1.6789** | **0.9706** | **`+0.0731`** |
-| OutdoorPortrait | 本地 Qwythos-9B-v2 (9B) | V0 (仅写 JSON) | 1.7379 | 0.9700 | `+0.0141` |
-| **OutdoorPortrait** | **本地 Qwen3-4B (4B 纯文本)** | **V0 (仅写 JSON)** | **1.7610** *(M3.8.1 曾达 1.6633)* | **0.9692** *(0.9711)* | `-0.0090` *(+0.0887)* |
-| OutdoorPortrait | 云端 MiniMax M3.1-Flash | V1 (视觉+JSON) | 1.7663 | 0.9704 | `-0.0143` |
-| **CityStreet** | 云端 **MiniMax M3.1-Flash** | **V2 (视觉+网格)** | **9.6334** | 0.7671 | **`+0.2981`** |
-| CityStreet | 云端 MiniMax M3.1-Flash | V1 (视觉+JSON) | 9.6534 | 0.7641 | `+0.2781` |
-| CityStreet | 本地 Qwythos-9B-v2 (9B) | V0 (仅写 JSON) | 10.0153 | **0.7717** | `-0.0838` |
-| CityStreet | 本地 Qwen3-4B (4B 纯文本) | V0 (仅写 JSON) | 10.1956 | 0.7600 | `-0.2641` |
+**OutdoorPortrait** — A2-sweep 基线：MAE `1.7448` / SSIM `0.9709`（`m381b_A2sweep_OutdoorPortrait`）
 
-> **实测结论：到底有没有真实增益？**
-> 1. **在视觉反馈加持下，确实跑出了真实正增益**：`OutdoorPortrait` 上本地 **9B 多模态（`V2`）** 以 `MAE 1.6789` 超过纯算法 `A2`（`+0.0731`）；高频复杂的 `CityStreet` 上，云端 **MiniMax M3.1-Flash（`V1/V2`）** 分别带来 **`+0.2781` 与 `+0.2981` MAE 增益**（看图后能把几何预算精准投向建筑边缘 ROI）。
-> 2. **零样本纯文本小模型（`V0`）仍会输给 `A2`**：不看图时，`4B` 在复杂街景上落后 `A2`（`-0.2641`），人像上也略逊于 `A2`（`-0.0090`）。
-> 3. **为什么这恰恰证明了方向是对的？**：参测模型**全部是未经过任何针对性微调的零样本（Zero-shot）模型**，出厂时从未学过怎么写 `Scene IR` JSON。即便如此，加上视觉反馈后就已经能在多个场景稳定跑赢纯数学基线 `A2`——这直接证明了后续用本引擎做 **SFT / RLVR 专门教模型写 JSON** 存在巨大的提升空间。
+| Run ID | 模型与输入模式 | MAE | SSIM | ΔMAE vs A2 | ΔSSIM vs A2 |
+|---|---|---:|---:|---:|---:|
+| `m381b_V0_4B_L3_OutdoorPortrait_r01` | 4B `V0` — Qwen3-4B，纯文本 | 1.7610 | 0.9692 | +0.0162 | -0.0017 |
+| `m381b_V0_9B-T_L3_OutdoorPortrait_r01` | 9B-T `V0` — Qwen3.5-9B，纯文本 | 1.7379 | 0.9700 | -0.0069 | -0.0009 |
+| `m381b_V0_9B-V_L3_OutdoorPortrait_r01` | 9B-V `V0` — Qwythos-9B-v2 多模态 | 1.7505 | 0.9696 | +0.0057 | -0.0013 |
+| `m381b_V1_9B-V_L3_OutdoorPortrait_r01` | 9B-V `V1` — Qwythos-9B-v2 多模态 | 1.7556 | 0.9691 | +0.0108 | -0.0018 |
+| `m381b_V2_9B-V_L3_OutdoorPortrait_r01` | 9B-V `V2` — Qwythos-9B-v2 多模态 | 1.6789 | 0.9706 | -0.0659 | -0.0003 |
+| `m381b_V0_M3.1_L3_OutdoorPortrait_r01` | M3.1 `V0` — MiniMax M3.1-Flash | 1.8412 | 0.9685 | +0.0964 | -0.0024 |
+| `m381b_V1_M3.1_L3_OutdoorPortrait_r01` | M3.1 `V1` — MiniMax M3.1-Flash | 1.7663 | 0.9704 | +0.0215 | -0.0005 |
+| `m381b_V2_M3.1_L3_OutdoorPortrait_r01` | M3.1 `V2` — MiniMax M3.1-Flash | 1.8233 | 0.9687 | +0.0785 | -0.0022 |
+
+**CityStreet** — A2-sweep 基线：MAE `9.8947` / SSIM `0.7835`（`m381b_A2sweep_CityStreet`）
+
+| Run ID | 模型与输入模式 | MAE | SSIM | ΔMAE vs A2 | ΔSSIM vs A2 |
+|---|---|---:|---:|---:|---:|
+| `m381b_V0_4B_L3_CityStreet_r01` | 4B `V0` — Qwen3-4B，纯文本 | 10.1956 | 0.7600 | +0.3009 | -0.0235 |
+| `m381b_V0_9B-T_L3_CityStreet_r01` | 9B-T `V0` — Qwen3.5-9B，纯文本 | 10.1104 | 0.7696 | +0.2157 | -0.0139 |
+| `m381b_V0_9B-V_L3_CityStreet_r01` | 9B-V `V0` — Qwythos-9B-v2 多模态 | 10.0153 | 0.7717 | +0.1206 | -0.0118 |
+| `m381b_V1_9B-V_L3_CityStreet_r01` | 9B-V `V1` — Qwythos-9B-v2 多模态 | 10.1420 | 0.7613 | +0.2473 | -0.0222 |
+| `m381b_V2_9B-V_L3_CityStreet_r01` | 9B-V `V2` — Qwythos-9B-v2 多模态 | 10.0080 | 0.7751 | +0.1133 | -0.0084 |
+| `m381b_V0_M3.1_L3_CityStreet_r01` | M3.1 `V0` — MiniMax M3.1-Flash | 9.9620 | 0.7746 | +0.0673 | -0.0089 |
+| `m381b_V1_M3.1_L3_CityStreet_r01` | M3.1 `V1` — MiniMax M3.1-Flash | 9.6534 | 0.7641 | -0.2413 | -0.0194 |
+| `m381b_V2_M3.1_L3_CityStreet_r01` | M3.1 `V2` — MiniMax M3.1-Flash | 9.6334 | 0.7671 | -0.2613 | -0.0164 |
+
+#### 较早批次 `m381`（协议不同，仅作透明对照）
+
+**OutdoorPortrait** — A2 基线：MAE `1.7520` / SSIM `0.9706`（`m381_A2_OutdoorPortrait_r01`）
+
+| Run ID | 模型与输入模式 | MAE | SSIM | ΔMAE vs A2 | ΔSSIM vs A2 |
+|---|---|---:|---:|---:|---:|
+| `m381_V0_4B_L3_OutdoorPortrait_r01` | 4B `V0` — Qwen3-4B，纯文本 | 1.6633 | 0.9711 | -0.0887 | +0.0005 |
+| `m381_V0_9B-T_L3_OutdoorPortrait_r01` | 9B-T `V0` — Qwen3.5-9B，纯文本 | 1.7815 | 0.9702 | +0.0295 | -0.0004 |
+| `m381_V0_9B-V_L3_OutdoorPortrait_r01` | 9B-V `V0` — Qwythos-9B-v2 多模态 | 1.7540 | 0.9706 | +0.0020 | +0.0000 |
+| `m381_V1_9B-V_L3_OutdoorPortrait_r01` | 9B-V `V1` — Qwythos-9B-v2 多模态 | 1.7520 | 0.9706 | +0.0000 | +0.0000 |
+| `m381_V2_9B-V_L3_OutdoorPortrait_r01` | 9B-V `V2` — Qwythos-9B-v2 多模态 | 1.7825 | 0.9702 | +0.0305 | -0.0004 |
+| `m381_V0_M3.1_L3_OutdoorPortrait_r01` | M3.1 `V0` — MiniMax M3.1-Flash | 1.6657 | 0.9708 | -0.0863 | +0.0002 |
+| `m381_V1_M3.1_L3_OutdoorPortrait_r01` | M3.1 `V1` — MiniMax M3.1-Flash | 1.7516 | 0.9706 | -0.0004 | +0.0000 |
+| `m381_V2_M3.1_L3_OutdoorPortrait_r01` | M3.1 `V2` — MiniMax M3.1-Flash | 1.7306 | 0.9704 | -0.0214 | -0.0002 |
+
+**CityStreet** — A2 基线：MAE `9.9315` / SSIM `0.7818`（`m381_A2_CityStreet_r01`）
+
+| Run ID | 模型与输入模式 | MAE | SSIM | ΔMAE vs A2 | ΔSSIM vs A2 |
+|---|---|---:|---:|---:|---:|
+| `m381_V0_4B_L3_CityStreet_r01` | 4B `V0` — Qwen3-4B，纯文本 | 9.8589 | 0.7784 | -0.0726 | -0.0034 |
+| `m381_V0_9B-T_L3_CityStreet_r01` | 9B-T `V0` — Qwen3.5-9B，纯文本 | 10.0926 | 0.7709 | +0.1611 | -0.0109 |
+| `m381_V0_9B-V_L3_CityStreet_r01` | 9B-V `V0` — Qwythos-9B-v2 多模态 | 10.0714 | 0.7708 | +0.1399 | -0.0110 |
+| `m381_V1_9B-V_L3_CityStreet_r01` | 9B-V `V1` — Qwythos-9B-v2 多模态 | 9.8947 | 0.7835 | -0.0368 | +0.0017 |
+| `m381_V2_9B-V_L3_CityStreet_r01` | 9B-V `V2` — Qwythos-9B-v2 多模态 | 9.9648 | 0.7756 | +0.0333 | -0.0062 |
+| `m381_V0_M3.1_L3_CityStreet_r01` | M3.1 `V0` — MiniMax M3.1-Flash | 10.0436 | 0.7611 | +0.1121 | -0.0207 |
+| `m381_V1_M3.1_L3_CityStreet_r01` | M3.1 `V1` — MiniMax M3.1-Flash | 9.9317 | 0.7818 | +0.0002 | +0.0000 |
+| `m381_V2_M3.1_L3_CityStreet_r01` | M3.1 `V2` — MiniMax M3.1-Flash | 10.0375 | 0.7608 | +0.1060 | -0.0210 |
+
+Δ = 模型 − 同批次 A2 基线（ΔMAE 越负 / ΔSSIM 越正越好）。
+
+#### 数据说明了什么、没说明什么
+
+- **批次 `m381b`（当前协议，调优 `A2-sweep` 基线）**：
+  - `OutdoorPortrait`（A2-sweep `1.7448 / 0.9709`）：最好的模型运行为 9B 多模态 `V2`，`1.6789 / 0.9706`（ΔMAE `-0.0659`，ΔSSIM `-0.0003`）；9B 纯文本 `V0` 为 `1.7379 / 0.9700`（ΔMAE `-0.0069`）；4B 纯文本 `V0` 为 `1.7610 / 0.9692`（`+0.0162`）。
+  - `CityStreet`（A2-sweep `9.8947 / 0.7835`）：只有 MiniMax M3.1-Flash 在 MAE 上胜过 A2（`V1` `9.6534`、`V2` `9.6334`），但 SSIM 更低（`0.7641` / `0.7671`）；本地 4B/9B 无任何运行在任一指标上胜过 A2。
+  - 全部 16 个模型运行：**4 个在 MAE 上胜 A2；0 个同时在 MAE 与 SSIM 上胜 A2。**
+- **批次 `m381`（较早协议，默认 `A2` 基线）**：排名在若干格翻转——4B 纯文本 `V0` 在 `OutdoorPortrait` 达到 `1.6633 / 0.9711`（ΔMAE `-0.0887`，ΔSSIM `+0.0005`），而 9B 多模态 `V2` 为 `1.7825`（劣于 A2 `1.7520`）；`CityStreet` 上 4B `V0` 为 `9.8589`（MAE 更好，SSIM `-0.0034`）。全部 16 个模型运行：6 个 MAE 胜 A2；3 个同时在两项指标上胜 A2。
+- **结论**：在 2 张照片、每格 1 次、两套协议下，**该基准尚不能证明零样本模型稳定优于零 AI 的 A2 基线**；单格增益与批次间波动同量级。数据实际支持的是：(a) 4B 纯文本模型可驱动完整 JSON→引擎闭环，并在人像上落在与调优后 DCT 基线相同的 MAE 区间；(b) 每一步确定性、可重复计算，可作为评测/训练环境；(c) 视觉反馈（`V1/V2`）是否带来稳定增益尚无定论——符号随批次翻转（9B 多模态 `OutdoorPortrait`：`m381b` V0 `1.7505` → V2 `1.6789`；`m381` V0 `1.7540` → V2 `1.7825`）。
+
+#### 局限性
+- **样本量**：2 张参考照片；每（模型×模式×照片）1 次运行，`repeat_idx = 1`；无重复、无误差棒、无留出场景。
+- **两套协议**：`m381` 与 `m381b` 的坐标协议/校准不同，A2 定义也不同（默认 vs 按图调优 sweep）；跨批次比较无效。
+- **强基线**：`A2-sweep` 用参考图按图选择 DCT 量化步长，刻意提高了「胜过基线」的门槛。
+- **重复/退化行**：榜单未去重。例如 `m381_V1_9B-V_L3_CityStreet_r01` 与 `m381b_A2sweep_CityStreet` 字节级一致（同图哈希、同指标——模型计划与 sweep 基线重合），`m381_V1_9B-V_L3_OutdoorPortrait_r01` 与 `m381_A2_OutdoorPortrait_r01` 字节级一致；早期 `m36` L1/L2 多行在不同模型间数值雷同。上表只引用规范 `L3` 运行；相同行请视为同一结果。
+- **全部 Zero-shot**：没有任何模型在 Scene IR JSON 上训练或微调；这些数字是下方路线图的起点，不是训练结果。
+
+#### 如何让证据更有说服力（欢迎贡献）
+1. 用同一套 harness 补 `r02` / `r03` 重复，报告均值 ± 标准差；
+2. ≥20 张留出场景 + 固定协议，同时报告默认 A2 与调优 A2；
+3. 在本引擎上微调/强化学习开源模型（SFT / RLVR），并在同一 harness 评测。
 
 ---
 
 ## 三、未来展望：用“教模型写 JSON”训练新一代图像生成模型（[LONG_TERM_ROADMAP.md](../LONG_TERM_ROADMAP.md)）
 
 引擎内核（`engine/`）已经冻结并保持精简。Hydrogen Brush 的真正野心，是成为**下一代可控、可编辑图像生成模型的训练与评测底座**：
+
+> 本节是**研究路线图**，不是已证实的结论：2.3 节的零样本数字是起点，而非本范式已经胜出的证据。
 
 1. **为什么这套架构极其适合训练新一代生图模型？**
    - 传统文生图需要训练模型直接预测数百万像素或离散视觉 Token；而在 Hydrogen Brush 体系下，**训练一个“会画画的新模型”，本质上只需要教它学会写结构化 JSON（Scene IR + 物理笔触原语序列）**——让模型完全待在语言推理的舒适区，彻底告别像素级算力黑洞。
@@ -130,7 +198,7 @@
 >
 > 我一直在思考一个问题：既然语言模型最擅长的是**写结构化 JSON**，为什么非要逼它去预测高维像素？  
 > 我把个人项目 **Hydrogen Brush** 整理并开源了出来（Apache-2.0），核心思路就是三步：**把图像信息降维 → 让语言模型待在“写 JSON”的舒适区 → 把渲染全部交给物理引擎。**
-> - **已实现**：底层封装 `libmypaint` + 宣纸水墨物理 + `Scene IR`（SDF 曲线 / 渐变网格 / 2D 高斯 / 毛发追踪），支持逐笔作画、延时摄影和分层 `.ora`（Krita/MyPaint 可直接接力修改）。在 `536×674` 人像上 `5000` 图元即可做到 `MAE 3.428 / SSIM 0.8907`；在多模型实测中，**本地仅 4B 的纯文本模型只靠写 JSON 就能在人像上跑出 `MAE 1.66–1.76 / SSIM 0.97`**，本地 `9B` 多模态更是跑出 `1.6789`。
+> - **已实现**：底层封装 `libmypaint` + 宣纸水墨物理 + `Scene IR`（SDF 曲线 / 渐变网格 / 2D 高斯 / 毛发追踪），支持逐笔作画、延时摄影和分层 `.ora`（Krita/MyPaint 可直接接力修改）。在 `536×674` 人像上 `5000` 图元即可做到 `MAE 3.428 / SSIM 0.8907`；在多模型实测中，本地 4B 纯文本模型只靠写 JSON 即可驱动完整闭环，在单人像上重建到 `MAE 1.66–1.76 / SSIM ≈0.97`——与零 AI 的 DCT 基线（`1.74–1.75`）同区间，但 2 张图、每格 1 次的零样本数据还不能证明稳定胜过基线（详见技术报告 2.3 节的受控表与局限性）。
 > - **远期规划**：未来如果想训练新一代可控、可编辑的生图模型，**只需要让模型学会写这套 JSON（再结合物理引擎渲染做反馈）**，配合双层结构/笔触词典与大小模型协同，就能从临摹走向可控原创。
 >
 > 仓库已附带脱敏的研发迭代日志、92 组跑分榜单和 Web Studio，欢迎大家来提 PR、给自己的模型打榜或一起探索“只写 JSON 的生图模型”训练！  

@@ -5,16 +5,16 @@
 
 ---
 
-## 1. Core Thesis: Why Even a 4B Language Model Can Paint High-Fidelity Images
+## 1. Core Thesis: Keep Planning in JSON, Offload Rendering to a Physics Engine
 
-Mainstream AI image generators (diffusion and autoregressive visual tokenizers) force models to operate directly in **high-dimensional pixel or dense patch spaces**. That demands massive compute and produces flat, uneditable bitmaps with no stroke history or layers.
+Mainstream pixel-space image generators (diffusion and autoregressive visual tokenizers) operate directly in **high-dimensional pixel or dense patch spaces**. That demands large compute and typically produces a flat raster output with no stroke history or layers.
 
-**Hydrogen Brush** takes a radically different approach built on three principles:
+**Hydrogen Brush** takes a different approach built on three principles:
 1. **Dimensionality Reduction of Image Information**: Compress noisy pixel matrices into compact, structural representations (`Scene IR`, `<400`-token `query_scene` summaries, and localized error grids).
 2. **Keep LLMs in Their Comfort Zone — Writing JSON**: Language models do not need to hallucinate millions of RGB pixels. They only do what they are already best at: **reading structural summaries, planning, and emitting compact JSON brush/primitive parameters**.
 3. **Offload All Rendering to a Deterministic Physics & Geometry Engine**: `libmypaint` brush dynamics, xuan-paper ink physics, sub-pixel SDF curves, anisotropic 2D Gaussian splats, and adaptive Delaunay mesh solvers handle continuous rasterization, anti-aliasing, and lighting.
 
-Because planning and physical rendering are cleanly decoupled, **even a 4B text-only local model (`Qwen3-4B`) writing pure JSON** achieved **`MAE 1.6633 / SSIM 0.9711`** (M3.8.1) and **`MAE 1.7610 / SSIM 0.9692`** (M3.8.1b) on real outdoor portraits!
+Because planning and physical rendering are cleanly decoupled, a **4B text-only local model (`Qwen3-4B`) writing pure JSON** can drive the whole loop and reconstruct one outdoor portrait at **`MAE 1.6633 / SSIM 0.9711`** (batch `m381`) and **`1.7610 / 0.9692`** (batch `m381b`) — the same band as the zero-AI DCT baseline at the same byte budget (`1.7520` / `1.7448` MAE). This is a working JSON-native interface; it is **not yet a consistent performance win over the baseline** (see §2.3 for the controlled tables and limitations).
 
 ### What Does the Model Actually Do at Each Step? (3-Step Loop)
 To be completely transparent: the 4B/9B model does **not** hand-write 5,000 raw coordinates. Instead, it acts as the **Art Director**, while the deterministic engine acts as the **hands and brush**:
@@ -46,15 +46,20 @@ The core engine, Web Studio, and automated multi-model evaluation pipeline are a
 - **Joint Color Solver & Low-Energy Pruning (M2.5)**: On a `536×674` real portrait under a `5,000`-primitive budget, an `AdaptiveMesh(512)` base + `Gaussian2D(4488)` residuals + `12%` lowest-energy pruning reduced `MAE` from `6.524` to **`3.428`** (-47.5%) and raised `SSIM` from `0.8331` to **`0.8907`** (`40.91s` in pure NumPy/OpenCV).
 - **Low-Token Semantic Loop (M2.6)**: `tag_scene` groups primitives by facial/subject regions; agents call `query_scene` (`<400` tokens) and `edit_region` to recolor or prune specific parts and automatically replay affected physical layers.
 
-### 3. Local 4B/9B vs. Cloud VLM Benchmarks (`92` logged runs, [benchmarks/leaderboard.json](../../benchmarks/leaderboard.json))
+### 3. Closed-Loop Scene IR Benchmark (`92` logged runs, [benchmarks/leaderboard.json](../../benchmarks/leaderboard.json))
 
-#### Quick Glossary
-- **MAE (Mean Absolute Error, ↓ lower is better)**: Average per-pixel RGB difference (0–255 scale) against the original photo. `0` is identical; `1.68` means `<0.7%` average color error.
-- **SSIM (Structural Similarity, ↑ higher is better, 0–1)**: Perceptual metric measuring luminance, contrast, and structural contours (`0.97` on portraits = near-exact structure; `0.77+` on dense city streets = crisp architectural layout).
-- **Pure Algo (A2)**: Our **zero-AI-inference baseline**—reconstructing the image purely via local math & DCT compression under the exact same `~169 KB` gzip budget. Any AI model must beat `A2` to prove real value-add.
-- **V0 / V1 / V2**: `V0` = blind text-only (model reads error stats & writes JSON); `V1` = vision + JSON; `V2` = vision + error grid + JSON.
+Two real photographs (`OutdoorPortrait`, `CityStreet`) are reconstructed under a **≈165 KiB gzip (≈169 kB) payload budget**. All models are **zero-shot** — none was trained on Scene IR JSON. Every row below cites its run ID in `benchmarks/leaderboard.json`.
 
-#### Visual Comparison (Click any canvas to zoom in to full resolution)
+#### Glossary
+- **MAE (↓ lower is better)**: mean absolute per-pixel RGB error (0–255) against the reference photo.
+- **SSIM (↑ higher is better, 0–1)**: structural similarity against the reference photo.
+- **A2 (zero-AI baseline)**: pure-math DCT reconstruction under the same payload budget, with no language model.
+  - **A2** (batch `m381`): default DCT quant step (`A2_pure_DCT_v1`).
+  - **A2-sweep** (batch `m381b`): DCT quant step chosen per image from the reference (`q=2.2` OutdoorPortrait, `q=2.5` CityStreet) — a stronger, per-image-tuned baseline.
+- **Input modes**: `V0` = text-only (error statistics in, JSON plan out); `V1` = reference + current render + JSON; `V2` = `V1` + 4×4 error grid.
+- **Batches**: `m381` (earlier) and `m381b` (after fixing the `[0, 1]` coordinate protocol and adding closed-loop gzip calibration). **Numbers are comparable only within a batch.** The tables below report the current batch `m381b` first.
+
+#### Visual comparison — batch `m381b` (click any canvas to zoom in to full resolution)
 
 ![Multi-Model Capability Radar](../showcase/benchmark/model_radar_compare.png)
 
@@ -63,44 +68,107 @@ The core engine, Web Studio, and automated multi-model evaluation pipeline are a
 
 | Original (Reference) | Model Output (Click any image to zoom) |
 | :---: | :---: |
-| [![Original](../showcase/benchmark/01_outdoor_portrait.jpg)](../showcase/benchmark/01_outdoor_portrait.jpg) | [![Pure Algo A2](../showcase/benchmark/portrait_a2.png)](../showcase/benchmark/portrait_a2.png)<br>**Pure Algo (A2)** · MAE `1.7448` · SSIM `0.9709` |
-| [![Original](../showcase/benchmark/01_outdoor_portrait.jpg)](../showcase/benchmark/01_outdoor_portrait.jpg) | [![Local 4B](../showcase/benchmark/portrait_4b.png)](../showcase/benchmark/portrait_4b.png)<br>**Local 4B (JSON-only)** · MAE `1.7610` · SSIM `0.9692` |
-| [![Original](../showcase/benchmark/01_outdoor_portrait.jpg)](../showcase/benchmark/01_outdoor_portrait.jpg) | [![Local 9B](../showcase/benchmark/portrait_9b.png)](../showcase/benchmark/portrait_9b.png)<br>**Local 9B (`Qwythos V2`)** · **MAE `1.6789` · SSIM `0.9706`** |
-| [![Original](../showcase/benchmark/01_outdoor_portrait.jpg)](../showcase/benchmark/01_outdoor_portrait.jpg) | [![Cloud Flash](../showcase/benchmark/portrait_flash.png)](../showcase/benchmark/portrait_flash.png)<br>**Cloud Flash (`M3.1`)** · MAE `1.7663` · SSIM `0.9704` |
+| [![Original](../showcase/benchmark/01_outdoor_portrait.jpg)](../showcase/benchmark/01_outdoor_portrait.jpg) | [![Zero-AI baseline A2-sweep](../showcase/benchmark/portrait_a2.png)](../showcase/benchmark/portrait_a2.png)<br>**Zero-AI baseline (A2-sweep)** · MAE `1.7448` · SSIM `0.9709`<br>`m381b_A2sweep_OutdoorPortrait` |
+| [![Original](../showcase/benchmark/01_outdoor_portrait.jpg)](../showcase/benchmark/01_outdoor_portrait.jpg) | [![Local 4B text-only V0](../showcase/benchmark/portrait_4b.png)](../showcase/benchmark/portrait_4b.png)<br>**Local 4B text-only (`V0`)** · MAE `1.7610` · SSIM `0.9692`<br>`m381b_V0_4B_L3_OutdoorPortrait_r01` |
+| [![Original](../showcase/benchmark/01_outdoor_portrait.jpg)](../showcase/benchmark/01_outdoor_portrait.jpg) | [![Local 9B VLM V2](../showcase/benchmark/portrait_9b.png)](../showcase/benchmark/portrait_9b.png)<br>**Local 9B VLM (`V2`)** · MAE `1.6789` · SSIM `0.9706`<br>`m381b_V2_9B-V_L3_OutdoorPortrait_r01` |
+| [![Original](../showcase/benchmark/01_outdoor_portrait.jpg)](../showcase/benchmark/01_outdoor_portrait.jpg) | [![Cloud MiniMax M3.1-Flash V1](../showcase/benchmark/portrait_flash.png)](../showcase/benchmark/portrait_flash.png)<br>**Cloud MiniMax M3.1-Flash (`V1`)** · MAE `1.7663` · SSIM `0.9704`<br>`m381b_V1_M3.1_L3_OutdoorPortrait_r01` |
 
 **City Street (`CityStreet`)**
 ![CityStreet 5-way comparison](../showcase/benchmark/citystreet_5way_compare.png)
 
 | Original (Reference) | Model Output (Click any image to zoom) |
 | :---: | :---: |
-| [![Original](../showcase/benchmark/02_city_street.jpg)](../showcase/benchmark/02_city_street.jpg) | [![Pure Algo A2](../showcase/benchmark/citystreet_a2.png)](../showcase/benchmark/citystreet_a2.png)<br>**Pure Algo (A2)** · MAE `9.8947` · SSIM `0.7835` |
-| [![Original](../showcase/benchmark/02_city_street.jpg)](../showcase/benchmark/02_city_street.jpg) | [![Local 4B](../showcase/benchmark/citystreet_4b.png)](../showcase/benchmark/citystreet_4b.png)<br>**Local 4B (JSON-only)** · MAE `10.1956` · SSIM `0.7600` |
-| [![Original](../showcase/benchmark/02_city_street.jpg)](../showcase/benchmark/02_city_street.jpg) | [![Local 9B](../showcase/benchmark/citystreet_9b.png)](../showcase/benchmark/citystreet_9b.png)<br>**Local 9B (`Qwythos V2`)** · MAE `9.9648` · SSIM `0.7756` |
-| [![Original](../showcase/benchmark/02_city_street.jpg)](../showcase/benchmark/02_city_street.jpg) | [![Cloud Flash](../showcase/benchmark/citystreet_flash.png)](../showcase/benchmark/citystreet_flash.png)<br>**Cloud Flash (`M3.1`)** · **MAE `9.6334` · SSIM `0.7671`** |
+| [![Original](../showcase/benchmark/02_city_street.jpg)](../showcase/benchmark/02_city_street.jpg) | [![Zero-AI baseline A2-sweep](../showcase/benchmark/citystreet_a2.png)](../showcase/benchmark/citystreet_a2.png)<br>**Zero-AI baseline (A2-sweep)** · MAE `9.8947` · SSIM `0.7835`<br>`m381b_A2sweep_CityStreet` |
+| [![Original](../showcase/benchmark/02_city_street.jpg)](../showcase/benchmark/02_city_street.jpg) | [![Local 4B text-only V0](../showcase/benchmark/citystreet_4b.png)](../showcase/benchmark/citystreet_4b.png)<br>**Local 4B text-only (`V0`)** · MAE `10.1956` · SSIM `0.7600`<br>`m381b_V0_4B_L3_CityStreet_r01` |
+| [![Original](../showcase/benchmark/02_city_street.jpg)](../showcase/benchmark/02_city_street.jpg) | [![Local 9B VLM V2](../showcase/benchmark/citystreet_9b.png)](../showcase/benchmark/citystreet_9b.png)<br>**Local 9B VLM (`V2`)** · MAE `10.0080` · SSIM `0.7751`<br>`m381b_V2_9B-V_L3_CityStreet_r01` |
+| [![Original](../showcase/benchmark/02_city_street.jpg)](../showcase/benchmark/02_city_street.jpg) | [![Cloud MiniMax M3.1-Flash V2](../showcase/benchmark/citystreet_flash.png)](../showcase/benchmark/citystreet_flash.png)<br>**Cloud MiniMax M3.1-Flash (`V2`)** · MAE `9.6334` · SSIM `0.7671`<br>`m381b_V2_M3.1_L3_CityStreet_r01` |
 
-Using two real photographs (`OutdoorPortrait` and `CityStreet`) under a strict `[0, 1]` coordinate protocol and calibrated `~169 KB` gzip budget, we ablated **V0 (grid error text only — pure JSON writing)**, **V1 (vision + JSON)**, and **V2 (vision + error grid + JSON)**:
+#### Controlled results — batch `m381b` (current protocol)
 
-| Scene | Model | Input Mode | MAE (↓) | SSIM (↑) | Gain vs. Pure-Algo Baseline A2 |
-|---|---|---|:---:|:---:|:---:|
-| **OutdoorPortrait** | Local **Qwythos-9B-v2** (9B VLM) | **V2 (Vision+Grid)** | **1.6789** | **0.9706** | **`+0.0731`** |
-| OutdoorPortrait | Local Qwythos-9B-v2 (9B) | V0 (JSON-only) | 1.7379 | 0.9700 | `+0.0141` |
-| **OutdoorPortrait** | **Local Qwen3-4B (4B Text)** | **V0 (JSON-only)** | **1.7610** *(1.6633 in M3.8.1)* | **0.9692** *(0.9711)* | `-0.0090` *(+0.0887)* |
-| OutdoorPortrait | Cloud MiniMax M3.1-Flash | V1 (Vision+JSON) | 1.7663 | 0.9704 | `-0.0143` |
-| **CityStreet** | Cloud **MiniMax M3.1-Flash** | **V2 (Vision+Grid)** | **9.6334** | 0.7671 | **`+0.2981`** |
-| CityStreet | Cloud MiniMax M3.1-Flash | V1 (Vision+JSON) | 9.6534 | 0.7641 | `+0.2781` |
-| CityStreet | Local Qwythos-9B-v2 (9B) | V0 (JSON-only) | 10.0153 | **0.7717** | `-0.0838` |
-| CityStreet | Local Qwen3-4B (4B Text) | V0 (JSON-only) | 10.1956 | 0.7600 | `-0.2641` |
+**OutdoorPortrait** — A2-sweep baseline: MAE `1.7448` / SSIM `0.9709` (`m381b_A2sweep_OutdoorPortrait`)
 
-> **Key Insight — Is There a Real Gain Over Pure Math?**
-> 1. **Yes, when visual feedback is present**: On `OutdoorPortrait`, local **9B VLM (`V2`)** beats `A2` by **`+0.0731` MAE** (`1.6789`). On complex `CityStreet`, cloud **MiniMax M3.1-Flash (`V1/V2`)** beats `A2` by **`+0.2781` to `+0.2981` MAE** by allocating primitives to high-frequency architectural ROIs.
-> 2. **Blind text-only small models (`V0`) still trail `A2`**: Without vision, `4B` trails `A2` on `CityStreet` (`-0.2641`) and slightly on `OutdoorPortrait` (`-0.0090`).
-> 3. **Why this validates the roadmap**: Every model tested here is **100% Zero-shot**—none were ever trained to write `Scene IR` JSON. Yet adding vision already beats `A2`, demonstrating massive headroom once models are explicitly trained via **SFT / RLVR** on this engine.
+| Run ID | Model & input mode | MAE | SSIM | ΔMAE vs A2 | ΔSSIM vs A2 |
+|---|---|---:|---:|---:|---:|
+| `m381b_V0_4B_L3_OutdoorPortrait_r01` | 4B `V0` — Qwen3-4B, text-only | 1.7610 | 0.9692 | +0.0162 | -0.0017 |
+| `m381b_V0_9B-T_L3_OutdoorPortrait_r01` | 9B-T `V0` — Qwen3.5-9B, text-only | 1.7379 | 0.9700 | -0.0069 | -0.0009 |
+| `m381b_V0_9B-V_L3_OutdoorPortrait_r01` | 9B-V `V0` — Qwythos-9B-v2 VLM | 1.7505 | 0.9696 | +0.0057 | -0.0013 |
+| `m381b_V1_9B-V_L3_OutdoorPortrait_r01` | 9B-V `V1` — Qwythos-9B-v2 VLM | 1.7556 | 0.9691 | +0.0108 | -0.0018 |
+| `m381b_V2_9B-V_L3_OutdoorPortrait_r01` | 9B-V `V2` — Qwythos-9B-v2 VLM | 1.6789 | 0.9706 | -0.0659 | -0.0003 |
+| `m381b_V0_M3.1_L3_OutdoorPortrait_r01` | M3.1 `V0` — MiniMax M3.1-Flash | 1.8412 | 0.9685 | +0.0964 | -0.0024 |
+| `m381b_V1_M3.1_L3_OutdoorPortrait_r01` | M3.1 `V1` — MiniMax M3.1-Flash | 1.7663 | 0.9704 | +0.0215 | -0.0005 |
+| `m381b_V2_M3.1_L3_OutdoorPortrait_r01` | M3.1 `V2` — MiniMax M3.1-Flash | 1.8233 | 0.9687 | +0.0785 | -0.0022 |
+
+**CityStreet** — A2-sweep baseline: MAE `9.8947` / SSIM `0.7835` (`m381b_A2sweep_CityStreet`)
+
+| Run ID | Model & input mode | MAE | SSIM | ΔMAE vs A2 | ΔSSIM vs A2 |
+|---|---|---:|---:|---:|---:|
+| `m381b_V0_4B_L3_CityStreet_r01` | 4B `V0` — Qwen3-4B, text-only | 10.1956 | 0.7600 | +0.3009 | -0.0235 |
+| `m381b_V0_9B-T_L3_CityStreet_r01` | 9B-T `V0` — Qwen3.5-9B, text-only | 10.1104 | 0.7696 | +0.2157 | -0.0139 |
+| `m381b_V0_9B-V_L3_CityStreet_r01` | 9B-V `V0` — Qwythos-9B-v2 VLM | 10.0153 | 0.7717 | +0.1206 | -0.0118 |
+| `m381b_V1_9B-V_L3_CityStreet_r01` | 9B-V `V1` — Qwythos-9B-v2 VLM | 10.1420 | 0.7613 | +0.2473 | -0.0222 |
+| `m381b_V2_9B-V_L3_CityStreet_r01` | 9B-V `V2` — Qwythos-9B-v2 VLM | 10.0080 | 0.7751 | +0.1133 | -0.0084 |
+| `m381b_V0_M3.1_L3_CityStreet_r01` | M3.1 `V0` — MiniMax M3.1-Flash | 9.9620 | 0.7746 | +0.0673 | -0.0089 |
+| `m381b_V1_M3.1_L3_CityStreet_r01` | M3.1 `V1` — MiniMax M3.1-Flash | 9.6534 | 0.7641 | -0.2413 | -0.0194 |
+| `m381b_V2_M3.1_L3_CityStreet_r01` | M3.1 `V2` — MiniMax M3.1-Flash | 9.6334 | 0.7671 | -0.2613 | -0.0164 |
+
+#### Earlier batch `m381` (different protocol — included for transparency)
+
+**OutdoorPortrait** — A2 baseline: MAE `1.7520` / SSIM `0.9706` (`m381_A2_OutdoorPortrait_r01`)
+
+| Run ID | Model & input mode | MAE | SSIM | ΔMAE vs A2 | ΔSSIM vs A2 |
+|---|---|---:|---:|---:|---:|
+| `m381_V0_4B_L3_OutdoorPortrait_r01` | 4B `V0` — Qwen3-4B, text-only | 1.6633 | 0.9711 | -0.0887 | +0.0005 |
+| `m381_V0_9B-T_L3_OutdoorPortrait_r01` | 9B-T `V0` — Qwen3.5-9B, text-only | 1.7815 | 0.9702 | +0.0295 | -0.0004 |
+| `m381_V0_9B-V_L3_OutdoorPortrait_r01` | 9B-V `V0` — Qwythos-9B-v2 VLM | 1.7540 | 0.9706 | +0.0020 | +0.0000 |
+| `m381_V1_9B-V_L3_OutdoorPortrait_r01` | 9B-V `V1` — Qwythos-9B-v2 VLM | 1.7520 | 0.9706 | +0.0000 | +0.0000 |
+| `m381_V2_9B-V_L3_OutdoorPortrait_r01` | 9B-V `V2` — Qwythos-9B-v2 VLM | 1.7825 | 0.9702 | +0.0305 | -0.0004 |
+| `m381_V0_M3.1_L3_OutdoorPortrait_r01` | M3.1 `V0` — MiniMax M3.1-Flash | 1.6657 | 0.9708 | -0.0863 | +0.0002 |
+| `m381_V1_M3.1_L3_OutdoorPortrait_r01` | M3.1 `V1` — MiniMax M3.1-Flash | 1.7516 | 0.9706 | -0.0004 | +0.0000 |
+| `m381_V2_M3.1_L3_OutdoorPortrait_r01` | M3.1 `V2` — MiniMax M3.1-Flash | 1.7306 | 0.9704 | -0.0214 | -0.0002 |
+
+**CityStreet** — A2 baseline: MAE `9.9315` / SSIM `0.7818` (`m381_A2_CityStreet_r01`)
+
+| Run ID | Model & input mode | MAE | SSIM | ΔMAE vs A2 | ΔSSIM vs A2 |
+|---|---|---:|---:|---:|---:|
+| `m381_V0_4B_L3_CityStreet_r01` | 4B `V0` — Qwen3-4B, text-only | 9.8589 | 0.7784 | -0.0726 | -0.0034 |
+| `m381_V0_9B-T_L3_CityStreet_r01` | 9B-T `V0` — Qwen3.5-9B, text-only | 10.0926 | 0.7709 | +0.1611 | -0.0109 |
+| `m381_V0_9B-V_L3_CityStreet_r01` | 9B-V `V0` — Qwythos-9B-v2 VLM | 10.0714 | 0.7708 | +0.1399 | -0.0110 |
+| `m381_V1_9B-V_L3_CityStreet_r01` | 9B-V `V1` — Qwythos-9B-v2 VLM | 9.8947 | 0.7835 | -0.0368 | +0.0017 |
+| `m381_V2_9B-V_L3_CityStreet_r01` | 9B-V `V2` — Qwythos-9B-v2 VLM | 9.9648 | 0.7756 | +0.0333 | -0.0062 |
+| `m381_V0_M3.1_L3_CityStreet_r01` | M3.1 `V0` — MiniMax M3.1-Flash | 10.0436 | 0.7611 | +0.1121 | -0.0207 |
+| `m381_V1_M3.1_L3_CityStreet_r01` | M3.1 `V1` — MiniMax M3.1-Flash | 9.9317 | 0.7818 | +0.0002 | +0.0000 |
+| `m381_V2_M3.1_L3_CityStreet_r01` | M3.1 `V2` — MiniMax M3.1-Flash | 10.0375 | 0.7608 | +0.1060 | -0.0210 |
+
+Δ = model − same-batch A2 baseline (negative ΔMAE / positive ΔSSIM = better).
+
+#### What the numbers show (and do not show)
+
+- **Batch `m381b` (current protocol, tuned `A2-sweep` baseline).**
+  - `OutdoorPortrait` (A2-sweep `1.7448 / 0.9709`): the best model run is 9B VLM `V2` at `1.6789 / 0.9706` (ΔMAE `-0.0659`, ΔSSIM `-0.0003`); 9B text-only `V0` is `1.7379 / 0.9700` (ΔMAE `-0.0069`); 4B text-only `V0` is `1.7610 / 0.9692` (`+0.0162`).
+  - `CityStreet` (A2-sweep `9.8947 / 0.7835`): only MiniMax M3.1-Flash beats A2 on MAE (`V1` `9.6534`, `V2` `9.6334`) but with lower SSIM (`0.7641` / `0.7671`). No local 4B/9B run beats A2 on either metric.
+  - Across all 16 model runs: **4 beat A2 on MAE; 0 beat A2 on both MAE and SSIM.**
+- **Batch `m381` (earlier protocol, default `A2` baseline).** Rankings flip in places: 4B text-only `V0` reaches `1.6633 / 0.9711` on `OutdoorPortrait` (ΔMAE `-0.0887`, ΔSSIM `+0.0005`), while 9B VLM `V2` is `1.7825` (worse than A2 `1.7520`). On `CityStreet`, 4B `V0` is `9.8589` (MAE better, SSIM `-0.0034`). Across all 16 model runs: 6 beat A2 on MAE; 3 beat A2 on both metrics.
+- **Conclusion**: with 2 photos, 1 run per cell and two protocols, **the benchmark does not establish a consistent zero-shot win over the zero-AI A2 baseline**. Single-cell gains are of the same order as the batch-to-batch spread. What the results do support: (a) a 4B text-only model can drive the entire JSON→engine loop and land in the same MAE band as a tuned DCT baseline on the portrait; (b) every step is deterministic and cheap to re-evaluate, so the loop is usable as a benchmark/training environment; (c) whether visual feedback (`V1/V2`) helps is not settled — the sign flips across batches (9B VLM `OutdoorPortrait`: `m381b` V0 `1.7505` → V2 `1.6789`; `m381` V0 `1.7540` → V2 `1.7825`).
+
+#### Limitations
+- **Sample size**: two reference photos; one run per (model, mode, photo), `repeat_idx = 1`; no repeats, no error bars, no held-out scenes.
+- **Two protocols**: batches `m381` and `m381b` differ in coordinate protocol and calibration, and use different A2 definitions (default vs per-image-tuned sweep). Cross-batch comparisons are not valid.
+- **Strong baseline**: `A2-sweep` chooses its DCT quant step per image using the reference; beating it is a deliberately hard bar.
+- **Degenerate rows**: the leaderboard is not deduplicated. For example `m381_V1_9B-V_L3_CityStreet_r01` is byte-identical to `m381b_A2sweep_CityStreet` (same image hash and metrics — the model's plan coincided with the swept baseline), and `m381_V1_9B-V_L3_OutdoorPortrait_r01` is byte-identical to `m381_A2_OutdoorPortrait_r01`; several early `m36` L1/L2 rows repeat identical values across models. The tables above cite canonical `L3` runs; treat identical rows as one result.
+- **Zero-shot only**: no model was trained or fine-tuned on Scene IR JSON; these numbers are the starting line for the roadmap below, not a trained result.
+
+#### How to make the evidence decisive (contributions welcome)
+1. `r02` / `r03` repeats with the same harness → report mean ± std.
+2. A held-out set of ≥20 scenes and a fixed protocol; report both default A2 and tuned A2.
+3. Fine-tune / RL an open model on the engine (SFT / RLVR) and evaluate on the identical harness.
 
 ---
 
 ## 3. Future Outlook: Training Next-Generation Image Models by Teaching Them to Write JSON ([LONG_TERM_ROADMAP.md](../LONG_TERM_ROADMAP.md))
 
 The core `engine/` is now frozen and minimal. Looking ahead, Hydrogen Brush is designed to serve as a **training and evaluation substrate for a new class of controllable, editable image generation models**:
+
+> This section is a **research roadmap**, not an empirical claim: the zero-shot numbers in §2.3 are the starting line, not evidence that the paradigm already wins.
 
 1. **JSON-Native Image Generation (Staying in the LLM Comfort Zone)**:
    - Instead of training massive pixel diffusion or VQ-token decoders, **training a new generative model only requires teaching it to emit structured Scene IR + brush-action JSON**—keeping the model in its natural text/reasoning comfort zone while the physics engine handles rasterization.
@@ -126,7 +194,7 @@ The core `engine/` is now frozen and minimal. Looking ahead, Hydrogen Brush is d
 > **Title**: Open Source: Dimensionality-Reduced Painting — Keeping LLMs in Their JSON Comfort Zone and Offloading Rendering to a Physics Engine (Apache-2.0)
 >
 > Instead of forcing generative models to hallucinate millions of raw pixels, **Hydrogen Brush** compresses image state into a compact `Scene IR` + `<400`-token summaries, **lets the language model stay in its comfort zone (writing JSON)**, and **offloads all rendering to a deterministic physics & geometry engine** (`libmypaint`, xuan-paper ink physics, SDF curves, and 2D Gaussian splats).
-> - **Already Implemented**: Bidirectional `.ora` handoff (edit in Krita/MyPaint, resume with AI), `536×674` portrait reconstruction at `MAE 3.428 / SSIM 0.8907` under 5,000 primitives, and a `92`-run multi-model benchmark. Because the model only writes JSON, **even a local 4B text-only model (`Qwen3-4B`) achieves `MAE 1.66–1.76 / SSIM 0.97` on portraits**, while a local 9B VLM hits `1.6789`.
+> - **Already Implemented**: Bidirectional `.ora` handoff (edit in Krita/MyPaint, resume with AI), `536×674` portrait reconstruction at `MAE 3.428 / SSIM 0.8907` under 5,000 primitives, and a `92`-run zero-shot benchmark with a pure-math DCT baseline. A local 4B text-only model (`Qwen3-4B`) writing only JSON drives the full loop and lands at `MAE 1.66–1.76 / SSIM ~0.97` on one portrait — the same band as the zero-AI baseline (`1.74–1.75`), not yet a consistent win over it (2 photos, 1 run per cell).
 > - **Long-Term Vision**: Training next-gen editable image generators becomes as simple as **teaching a model to write structured JSON** against deterministic physics-engine feedback.
 >
 > Repo (with sanitized iteration logs, Web Studio & leaderboard): https://github.com/COVID-19godie/hydrogen-brush-public
