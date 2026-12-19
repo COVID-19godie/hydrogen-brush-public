@@ -9,6 +9,7 @@ authors:
     affiliation: "Central China Normal University"
 repository-code: "https://github.com/COVID-19godie/hydrogen-brush-public"
 url: "https://covid-19godie.github.io/hydrogen-brush/"
+doi: "10.5281/zenodo.25406470"
 license: Apache-2.0
 version: 0.1.0
 date-released: "2026-12-19"
