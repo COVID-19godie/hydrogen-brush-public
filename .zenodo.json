@@ -1,0 +1,41 @@
+{
+  "title": "Hydrogen Brush: Reducing Images to Semantically Tagged JSON, with a Language Model Editing and a Deterministic Engine Rendering",
+  "upload_type": "publication",
+  "publication_type": "preprint",
+  "description": "<p>Hydrogen Brush reduces an image to a compact, semantically tagged Scene IR serialized as JSON and decouples the language model from rendering: the model only edits a small JSON plan (diagnosis, geometry_share, dct_quant_step and up to three ROI boxes), while a deterministic engine owns every coordinate, every byte and the final render.</p><p>Most image generators write pixels directly, as a dense raster or as patch tokens, which makes them expensive to edit and hard to audit. Hydrogen Brush takes a different route: the language model allocates, and a deterministic engine draws. The model reads a compact observation and answers with four JSON fields; the engine fits every primitive, spends the payload budget and renders the image. The open-source system (Apache-2.0) is built on four ideas: staged dimensionality reduction from pixel matrix to Scene IR, to a 4x4 error grid of 64 scalars (or two thumbnails), to a four-field decision; an explicit, audited boundary between model and engine; a hard executor budget of 171,008 bytes of gzip split between local geometry and a sparse DCT residual; and a fresh context per turn with all state kept in Scene IR files, checkpoints and logs.</p><p>In a zero-shot benchmark on two photographs, local 4B and 9B models and a cloud VLM are compared with non-LLM allocators; in the current protocol batch 4 of 16 model runs beat the reference-tuned baseline on MAE and none beats it on both MAE and SSIM. A local 4B text-only model nevertheless completes the loop in 223-256 output tokens and reaches the same MAE band as the tuned baseline on the portrait. The same engine also paints stroke by stroke with a libmypaint-backed physical brush and exports layered OpenRaster (.ora) files editable in Krita, MyPaint or GIMP.</p><p>This archive release contains the paper (English main.pdf and Chinese main_zh.pdf with identical figures, tables and section numbering), the open-source engine, the benchmark data of all 92 logged runs, and the exploratory studies.</p>",
+  "creators": [
+    {
+      "name": "Zhang, Mingge",
+      "affiliation": "Central China Normal University"
+    }
+  ],
+  "license": "Apache-2.0",
+  "access_right": "open",
+  "language": "eng",
+  "keywords": [
+    "Scene IR",
+    "JSON-native image agents",
+    "deterministic rendering",
+    "painting engine",
+    "benchmark",
+    "image reconstruction"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/COVID-19godie/hydrogen-brush-public",
+      "relation": "isSupplementTo",
+      "scheme": "url"
+    },
+    {
+      "identifier": "https://huggingface.co/datasets/Zhang-mg/hydrogen-brush-benchmark",
+      "relation": "isSupplementedBy",
+      "scheme": "url"
+    },
+    {
+      "identifier": "https://covid-19godie.github.io/hydrogen-brush/",
+      "relation": "isDocumentedBy",
+      "scheme": "url"
+    }
+  ],
+  "version": "0.1.0"
+}

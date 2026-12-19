@@ -1,0 +1,335 @@
+[
+  {
+    "image": "01_outdoor_portrait",
+    "school": "monet_impressionist",
+    "structure": {
+      "multiscale_edge_f1": 0.6981,
+      "lowfreq_luma_ssim": 0.9355
+    },
+    "style": {
+      "lab_shift_from_content": 7.115,
+      "lab_dist_to_target": null,
+      "band_energy": {
+        "low": 0.9562,
+        "mid": 0.0243,
+        "high": 0.0195
+      },
+      "orientation_entropy": 0.9895
+    },
+    "engineering": {
+      "schema_valid": true,
+      "deterministic_seed": 42,
+      "elapsed_ms": 25340.08,
+      "total_ops": 1050,
+      "stage_counts": {
+        "underpaint": 316,
+        "underpaint_gapfill_pct_before": 7.84,
+        "underpaint_gapfill_pct_after": 1.17,
+        "mid": 340,
+        "detail": 380,
+        "highlight": 14,
+        "contour": 0
+      },
+      "slic_regions": 20,
+      "semantic_backend": "depth_v2+face_parsing",
+      "replay_mae": 0.0
+    },
+    "style_name": "monet_impressionist"
+  },
+  {
+    "image": "01_outdoor_portrait",
+    "school": "vangogh_expressive",
+    "structure": {
+      "multiscale_edge_f1": 0.7654,
+      "lowfreq_luma_ssim": 0.8905
+    },
+    "style": {
+      "lab_shift_from_content": 12.464,
+      "lab_dist_to_target": null,
+      "band_energy": {
+        "low": 0.9599,
+        "mid": 0.0262,
+        "high": 0.014
+      },
+      "orientation_entropy": 0.994
+    },
+    "engineering": {
+      "schema_valid": true,
+      "deterministic_seed": 42,
+      "elapsed_ms": 38330.69,
+      "total_ops": 943,
+      "stage_counts": {
+        "underpaint": 284,
+        "underpaint_gapfill_pct_before": 9.06,
+        "underpaint_gapfill_pct_after": 0.93,
+        "mid": 320,
+        "detail": 320,
+        "highlight": 19,
+        "contour": 0
+      },
+      "slic_regions": 17,
+      "semantic_backend": "depth_v2+face_parsing",
+      "replay_mae": 0.0
+    },
+    "style_name": "vangogh_expressive"
+  },
+  {
+    "image": "01_outdoor_portrait",
+    "school": "sargent_alla_prima",
+    "structure": {
+      "multiscale_edge_f1": 0.7119,
+      "lowfreq_luma_ssim": 0.9119
+    },
+    "style": {
+      "lab_shift_from_content": 6.87,
+      "lab_dist_to_target": null,
+      "band_energy": {
+        "low": 0.9647,
+        "mid": 0.0207,
+        "high": 0.0146
+      },
+      "orientation_entropy": 0.9863
+    },
+    "engineering": {
+      "schema_valid": true,
+      "deterministic_seed": 42,
+      "elapsed_ms": 32584.2,
+      "total_ops": 760,
+      "stage_counts": {
+        "underpaint": 211,
+        "underpaint_gapfill_pct_before": 10.06,
+        "underpaint_gapfill_pct_after": 0.48,
+        "mid": 220,
+        "detail": 300,
+        "highlight": 29,
+        "contour": 0
+      },
+      "slic_regions": 19,
+      "semantic_backend": "depth_v2+face_parsing",
+      "replay_mae": 0.0
+    },
+    "style_name": "sargent_alla_prima"
+  },
+  {
+    "image": "04_forest",
+    "school": "monet_impressionist",
+    "structure": {
+      "multiscale_edge_f1": 0.7547,
+      "lowfreq_luma_ssim": 0.9146
+    },
+    "style": {
+      "lab_shift_from_content": 8.15,
+      "lab_dist_to_target": null,
+      "band_energy": {
+        "low": 0.9078,
+        "mid": 0.0511,
+        "high": 0.0411
+      },
+      "orientation_entropy": 0.9894
+    },
+    "engineering": {
+      "schema_valid": true,
+      "deterministic_seed": 42,
+      "elapsed_ms": 49992.51,
+      "total_ops": 1045,
+      "stage_counts": {
+        "underpaint": 315,
+        "underpaint_gapfill_pct_before": 7.69,
+        "underpaint_gapfill_pct_after": 0.93,
+        "mid": 340,
+        "detail": 380,
+        "highlight": 10,
+        "contour": 0
+      },
+      "slic_regions": 16,
+      "semantic_backend": "depth_v2",
+      "replay_mae": 0.0
+    },
+    "style_name": "monet_impressionist"
+  },
+  {
+    "image": "04_forest",
+    "school": "vangogh_expressive",
+    "structure": {
+      "multiscale_edge_f1": 0.7848,
+      "lowfreq_luma_ssim": 0.8467
+    },
+    "style": {
+      "lab_shift_from_content": 15.163,
+      "lab_dist_to_target": null,
+      "band_energy": {
+        "low": 0.9213,
+        "mid": 0.0509,
+        "high": 0.0277
+      },
+      "orientation_entropy": 0.9949
+    },
+    "engineering": {
+      "schema_valid": true,
+      "deterministic_seed": 42,
+      "elapsed_ms": 72078.92,
+      "total_ops": 934,
+      "stage_counts": {
+        "underpaint": 284,
+        "underpaint_gapfill_pct_before": 6.88,
+        "underpaint_gapfill_pct_after": 0.92,
+        "mid": 320,
+        "detail": 320,
+        "highlight": 10,
+        "contour": 0
+      },
+      "slic_regions": 10,
+      "semantic_backend": "depth_v2",
+      "replay_mae": 0.0
+    },
+    "style_name": "vangogh_expressive"
+  },
+  {
+    "image": "04_forest",
+    "school": "sargent_alla_prima",
+    "structure": {
+      "multiscale_edge_f1": 0.7898,
+      "lowfreq_luma_ssim": 0.8718
+    },
+    "style": {
+      "lab_shift_from_content": 9.162,
+      "lab_dist_to_target": null,
+      "band_energy": {
+        "low": 0.9286,
+        "mid": 0.0467,
+        "high": 0.0247
+      },
+      "orientation_entropy": 0.9917
+    },
+    "engineering": {
+      "schema_valid": true,
+      "deterministic_seed": 42,
+      "elapsed_ms": 38376.92,
+      "total_ops": 755,
+      "stage_counts": {
+        "underpaint": 208,
+        "underpaint_gapfill_pct_before": 8.22,
+        "underpaint_gapfill_pct_after": 0.72,
+        "mid": 220,
+        "detail": 300,
+        "highlight": 27,
+        "contour": 0
+      },
+      "slic_regions": 11,
+      "semantic_backend": "depth_v2",
+      "replay_mae": 0.0
+    },
+    "style_name": "sargent_alla_prima"
+  },
+  {
+    "image": "03_indoor_arch",
+    "school": "monet_impressionist",
+    "structure": {
+      "multiscale_edge_f1": 0.7746,
+      "lowfreq_luma_ssim": 0.9171
+    },
+    "style": {
+      "lab_shift_from_content": 8.202,
+      "lab_dist_to_target": null,
+      "band_energy": {
+        "low": 0.918,
+        "mid": 0.0522,
+        "high": 0.0298
+      },
+      "orientation_entropy": 0.9687
+    },
+    "engineering": {
+      "schema_valid": true,
+      "deterministic_seed": 42,
+      "elapsed_ms": 29531.67,
+      "total_ops": 1049,
+      "stage_counts": {
+        "underpaint": 319,
+        "underpaint_gapfill_pct_before": 8.19,
+        "underpaint_gapfill_pct_after": 1.11,
+        "mid": 340,
+        "detail": 380,
+        "highlight": 10,
+        "contour": 0
+      },
+      "slic_regions": 21,
+      "semantic_backend": "depth_v2",
+      "replay_mae": 0.0
+    },
+    "style_name": "monet_impressionist"
+  },
+  {
+    "image": "03_indoor_arch",
+    "school": "vangogh_expressive",
+    "structure": {
+      "multiscale_edge_f1": 0.7865,
+      "lowfreq_luma_ssim": 0.8492
+    },
+    "style": {
+      "lab_shift_from_content": 15.582,
+      "lab_dist_to_target": null,
+      "band_energy": {
+        "low": 0.9113,
+        "mid": 0.061,
+        "high": 0.0277
+      },
+      "orientation_entropy": 0.9867
+    },
+    "engineering": {
+      "schema_valid": true,
+      "deterministic_seed": 42,
+      "elapsed_ms": 11707.09,
+      "total_ops": 1051,
+      "stage_counts": {
+        "underpaint": 404,
+        "underpaint_gapfill_pct_before": 15.18,
+        "underpaint_gapfill_pct_after": 2.27,
+        "mid": 320,
+        "detail": 320,
+        "highlight": 7,
+        "contour": 0
+      },
+      "slic_regions": 10,
+      "semantic_backend": "depth_v2",
+      "replay_mae": 0.0
+    },
+    "style_name": "vangogh_expressive"
+  },
+  {
+    "image": "03_indoor_arch",
+    "school": "sargent_alla_prima",
+    "structure": {
+      "multiscale_edge_f1": 0.7831,
+      "lowfreq_luma_ssim": 0.8831
+    },
+    "style": {
+      "lab_shift_from_content": 9.213,
+      "lab_dist_to_target": null,
+      "band_energy": {
+        "low": 0.92,
+        "mid": 0.0541,
+        "high": 0.026
+      },
+      "orientation_entropy": 0.9637
+    },
+    "engineering": {
+      "schema_valid": true,
+      "deterministic_seed": 42,
+      "elapsed_ms": 20140.44,
+      "total_ops": 862,
+      "stage_counts": {
+        "underpaint": 320,
+        "underpaint_gapfill_pct_before": 14.19,
+        "underpaint_gapfill_pct_after": 1.12,
+        "mid": 220,
+        "detail": 300,
+        "highlight": 22,
+        "contour": 0
+      },
+      "slic_regions": 14,
+      "semantic_backend": "depth_v2",
+      "replay_mae": 0.0
+    },
+    "style_name": "sargent_alla_prima"
+  }
+]

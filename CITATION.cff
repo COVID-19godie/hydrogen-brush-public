@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use Hydrogen Brush, please cite it using the metadata below."
+type: software
+title: "Hydrogen Brush: Reducing Images to Semantically Tagged JSON, with a Language Model Editing and a Deterministic Engine Rendering"
+authors:
+  - family-names: Zhang
+    given-names: Mingge
+    alias: zmg
+    affiliation: "Central China Normal University"
+repository-code: "https://github.com/COVID-19godie/hydrogen-brush-public"
+url: "https://covid-19godie.github.io/hydrogen-brush/"
+license: Apache-2.0
+version: 0.1.0
+date-released: "2026-12-19"
+keywords:
+  - Scene IR
+  - JSON-native image agents
+  - deterministic rendering
+  - painting engine
+  - benchmark
