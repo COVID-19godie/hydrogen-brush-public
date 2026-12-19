@@ -1,0 +1,596 @@
+[
+  {
+    "image": "01_outdoor_portrait",
+    "variant": "impressionist_oil",
+    "structure": {
+      "multiscale_edge_f1": 0.7005,
+      "lowfreq_luma_ssim": 0.9234
+    },
+    "style": {
+      "lab_shift_from_content": 6.547,
+      "lab_dist_to_target": null,
+      "band_energy": {
+        "low": 0.9514,
+        "mid": 0.0263,
+        "high": 0.0222
+      },
+      "orientation_entropy": 0.9851
+    },
+    "engineering": {
+      "schema_valid": true,
+      "deterministic_seed": 42,
+      "elapsed_ms": 7987.9,
+      "total_ops": 715,
+      "stage_counts": {
+        "underpaint": 135,
+        "mid": 260,
+        "detail": 320,
+        "contour": 0
+      },
+      "slic_regions": 18,
+      "replay_mae": 0.0
+    },
+    "style_name": "impressionist_oil"
+  },
+  {
+    "image": "01_outdoor_portrait",
+    "variant": "cel_anime",
+    "structure": {
+      "multiscale_edge_f1": 0.7504,
+      "lowfreq_luma_ssim": 0.769
+    },
+    "style": {
+      "lab_shift_from_content": 16.15,
+      "lab_dist_to_target": null,
+      "band_energy": {
+        "low": 0.9288,
+        "mid": 0.0576,
+        "high": 0.0136
+      },
+      "orientation_entropy": 0.9907
+    },
+    "engineering": {
+      "schema_valid": true,
+      "deterministic_seed": 42,
+      "elapsed_ms": 6955.72,
+      "total_ops": 736,
+      "stage_counts": {
+        "underpaint": 180,
+        "mid": 240,
+        "detail": 260,
+        "contour": 56
+      },
+      "slic_regions": 27,
+      "replay_mae": 0.0
+    },
+    "style_name": "cel_anime"
+  },
+  {
+    "image": "01_outdoor_portrait",
+    "variant": "ref_matisse_boats",
+    "structure": {
+      "multiscale_edge_f1": 0.7103,
+      "lowfreq_luma_ssim": 0.9272
+    },
+    "style": {
+      "lab_shift_from_content": 13.967,
+      "lab_dist_to_target": 4.588,
+      "band_energy": {
+        "low": 0.9526,
+        "mid": 0.0255,
+        "high": 0.0219
+      },
+      "orientation_entropy": 0.9915
+    },
+    "engineering": {
+      "schema_valid": true,
+      "deterministic_seed": 42,
+      "elapsed_ms": 9644.9,
+      "total_ops": 713,
+      "stage_counts": {
+        "underpaint": 133,
+        "mid": 260,
+        "detail": 320,
+        "contour": 0
+      },
+      "slic_regions": 18,
+      "replay_mae": 0.0
+    },
+    "style_name": "oil_matisse_boats"
+  },
+  {
+    "image": "02_city_street",
+    "variant": "impressionist_oil",
+    "structure": {
+      "multiscale_edge_f1": 0.7061,
+      "lowfreq_luma_ssim": 0.7817
+    },
+    "style": {
+      "lab_shift_from_content": 3.45,
+      "lab_dist_to_target": null,
+      "band_energy": {
+        "low": 0.8959,
+        "mid": 0.0646,
+        "high": 0.0395
+      },
+      "orientation_entropy": 0.9509
+    },
+    "engineering": {
+      "schema_valid": true,
+      "deterministic_seed": 42,
+      "elapsed_ms": 7411.45,
+      "total_ops": 693,
+      "stage_counts": {
+        "underpaint": 113,
+        "mid": 260,
+        "detail": 320,
+        "contour": 0
+      },
+      "slic_regions": 34,
+      "replay_mae": 0.0
+    },
+    "style_name": "impressionist_oil"
+  },
+  {
+    "image": "02_city_street",
+    "variant": "cel_anime",
+    "structure": {
+      "multiscale_edge_f1": 0.5635,
+      "lowfreq_luma_ssim": 0.3807
+    },
+    "style": {
+      "lab_shift_from_content": 48.546,
+      "lab_dist_to_target": null,
+      "band_energy": {
+        "low": 0.8541,
+        "mid": 0.1162,
+        "high": 0.0297
+      },
+      "orientation_entropy": 0.9486
+    },
+    "engineering": {
+      "schema_valid": true,
+      "deterministic_seed": 42,
+      "elapsed_ms": 7000.48,
+      "total_ops": 717,
+      "stage_counts": {
+        "underpaint": 137,
+        "mid": 240,
+        "detail": 260,
+        "contour": 80
+      },
+      "slic_regions": 52,
+      "replay_mae": 0.0
+    },
+    "style_name": "cel_anime"
+  },
+  {
+    "image": "02_city_street",
+    "variant": "ref_matisse_boats",
+    "structure": {
+      "multiscale_edge_f1": 0.6963,
+      "lowfreq_luma_ssim": 0.7416
+    },
+    "style": {
+      "lab_shift_from_content": 31.96,
+      "lab_dist_to_target": 15.062,
+      "band_energy": {
+        "low": 0.8904,
+        "mid": 0.0679,
+        "high": 0.0416
+      },
+      "orientation_entropy": 0.9538
+    },
+    "engineering": {
+      "schema_valid": true,
+      "deterministic_seed": 42,
+      "elapsed_ms": 6795.03,
+      "total_ops": 690,
+      "stage_counts": {
+        "underpaint": 110,
+        "mid": 260,
+        "detail": 320,
+        "contour": 0
+      },
+      "slic_regions": 34,
+      "replay_mae": 0.0
+    },
+    "style_name": "oil_matisse_boats"
+  },
+  {
+    "image": "03_indoor_arch",
+    "variant": "impressionist_oil",
+    "structure": {
+      "multiscale_edge_f1": 0.7525,
+      "lowfreq_luma_ssim": 0.9015
+    },
+    "style": {
+      "lab_shift_from_content": 7.002,
+      "lab_dist_to_target": null,
+      "band_energy": {
+        "low": 0.9115,
+        "mid": 0.0596,
+        "high": 0.0289
+      },
+      "orientation_entropy": 0.9496
+    },
+    "engineering": {
+      "schema_valid": true,
+      "deterministic_seed": 42,
+      "elapsed_ms": 7694.84,
+      "total_ops": 720,
+      "stage_counts": {
+        "underpaint": 140,
+        "mid": 260,
+        "detail": 320,
+        "contour": 0
+      },
+      "slic_regions": 13,
+      "replay_mae": 0.0
+    },
+    "style_name": "impressionist_oil"
+  },
+  {
+    "image": "03_indoor_arch",
+    "variant": "cel_anime",
+    "structure": {
+      "multiscale_edge_f1": 0.7397,
+      "lowfreq_luma_ssim": 0.687
+    },
+    "style": {
+      "lab_shift_from_content": 29.802,
+      "lab_dist_to_target": null,
+      "band_energy": {
+        "low": 0.8967,
+        "mid": 0.0837,
+        "high": 0.0196
+      },
+      "orientation_entropy": 0.9568
+    },
+    "engineering": {
+      "schema_valid": true,
+      "deterministic_seed": 42,
+      "elapsed_ms": 6526.41,
+      "total_ops": 747,
+      "stage_counts": {
+        "underpaint": 167,
+        "mid": 240,
+        "detail": 260,
+        "contour": 80
+      },
+      "slic_regions": 29,
+      "replay_mae": 0.0
+    },
+    "style_name": "cel_anime"
+  },
+  {
+    "image": "03_indoor_arch",
+    "variant": "ref_matisse_boats",
+    "structure": {
+      "multiscale_edge_f1": 0.7234,
+      "lowfreq_luma_ssim": 0.8851
+    },
+    "style": {
+      "lab_shift_from_content": 17.255,
+      "lab_dist_to_target": 13.584,
+      "band_energy": {
+        "low": 0.9051,
+        "mid": 0.0608,
+        "high": 0.0341
+      },
+      "orientation_entropy": 0.9573
+    },
+    "engineering": {
+      "schema_valid": true,
+      "deterministic_seed": 42,
+      "elapsed_ms": 7436.24,
+      "total_ops": 719,
+      "stage_counts": {
+        "underpaint": 139,
+        "mid": 260,
+        "detail": 320,
+        "contour": 0
+      },
+      "slic_regions": 13,
+      "replay_mae": 0.0
+    },
+    "style_name": "oil_matisse_boats"
+  },
+  {
+    "image": "04_forest",
+    "variant": "impressionist_oil",
+    "structure": {
+      "multiscale_edge_f1": 0.6846,
+      "lowfreq_luma_ssim": 0.891
+    },
+    "style": {
+      "lab_shift_from_content": 3.872,
+      "lab_dist_to_target": null,
+      "band_energy": {
+        "low": 0.8804,
+        "mid": 0.055,
+        "high": 0.0646
+      },
+      "orientation_entropy": 0.9805
+    },
+    "engineering": {
+      "schema_valid": true,
+      "deterministic_seed": 42,
+      "elapsed_ms": 7669.67,
+      "total_ops": 709,
+      "stage_counts": {
+        "underpaint": 129,
+        "mid": 260,
+        "detail": 320,
+        "contour": 0
+      },
+      "slic_regions": 15,
+      "replay_mae": 0.0
+    },
+    "style_name": "impressionist_oil"
+  },
+  {
+    "image": "04_forest",
+    "variant": "cel_anime",
+    "structure": {
+      "multiscale_edge_f1": 0.7178,
+      "lowfreq_luma_ssim": 0.6511
+    },
+    "style": {
+      "lab_shift_from_content": 24.55,
+      "lab_dist_to_target": null,
+      "band_energy": {
+        "low": 0.784,
+        "mid": 0.1722,
+        "high": 0.0438
+      },
+      "orientation_entropy": 0.9947
+    },
+    "engineering": {
+      "schema_valid": true,
+      "deterministic_seed": 42,
+      "elapsed_ms": 7643.86,
+      "total_ops": 744,
+      "stage_counts": {
+        "underpaint": 164,
+        "mid": 240,
+        "detail": 260,
+        "contour": 80
+      },
+      "slic_regions": 26,
+      "replay_mae": 0.0
+    },
+    "style_name": "cel_anime"
+  },
+  {
+    "image": "04_forest",
+    "variant": "ref_matisse_boats",
+    "structure": {
+      "multiscale_edge_f1": 0.7206,
+      "lowfreq_luma_ssim": 0.7592
+    },
+    "style": {
+      "lab_shift_from_content": 57.477,
+      "lab_dist_to_target": 34.29,
+      "band_energy": {
+        "low": 0.9038,
+        "mid": 0.0501,
+        "high": 0.0461
+      },
+      "orientation_entropy": 0.9842
+    },
+    "engineering": {
+      "schema_valid": true,
+      "deterministic_seed": 42,
+      "elapsed_ms": 8286.35,
+      "total_ops": 707,
+      "stage_counts": {
+        "underpaint": 127,
+        "mid": 260,
+        "detail": 320,
+        "contour": 0
+      },
+      "slic_regions": 15,
+      "replay_mae": 0.0
+    },
+    "style_name": "oil_matisse_boats"
+  },
+  {
+    "image": "05_night_scene",
+    "variant": "impressionist_oil",
+    "structure": {
+      "multiscale_edge_f1": 0.6794,
+      "lowfreq_luma_ssim": 0.8607
+    },
+    "style": {
+      "lab_shift_from_content": 3.989,
+      "lab_dist_to_target": null,
+      "band_energy": {
+        "low": 0.838,
+        "mid": 0.0788,
+        "high": 0.0832
+      },
+      "orientation_entropy": 0.9595
+    },
+    "engineering": {
+      "schema_valid": true,
+      "deterministic_seed": 42,
+      "elapsed_ms": 10126.43,
+      "total_ops": 740,
+      "stage_counts": {
+        "underpaint": 160,
+        "mid": 260,
+        "detail": 320,
+        "contour": 0
+      },
+      "slic_regions": 15,
+      "replay_mae": 0.0
+    },
+    "style_name": "impressionist_oil"
+  },
+  {
+    "image": "05_night_scene",
+    "variant": "cel_anime",
+    "structure": {
+      "multiscale_edge_f1": 0.7171,
+      "lowfreq_luma_ssim": 0.6389
+    },
+    "style": {
+      "lab_shift_from_content": 22.838,
+      "lab_dist_to_target": null,
+      "band_energy": {
+        "low": 0.8369,
+        "mid": 0.1331,
+        "high": 0.0299
+      },
+      "orientation_entropy": 0.9726
+    },
+    "engineering": {
+      "schema_valid": true,
+      "deterministic_seed": 42,
+      "elapsed_ms": 8421.41,
+      "total_ops": 760,
+      "stage_counts": {
+        "underpaint": 180,
+        "mid": 240,
+        "detail": 260,
+        "contour": 80
+      },
+      "slic_regions": 25,
+      "replay_mae": 0.0
+    },
+    "style_name": "cel_anime"
+  },
+  {
+    "image": "05_night_scene",
+    "variant": "ref_matisse_boats",
+    "structure": {
+      "multiscale_edge_f1": 0.7198,
+      "lowfreq_luma_ssim": 0.7175
+    },
+    "style": {
+      "lab_shift_from_content": 58.783,
+      "lab_dist_to_target": 37.76,
+      "band_energy": {
+        "low": 0.8552,
+        "mid": 0.0798,
+        "high": 0.065
+      },
+      "orientation_entropy": 0.9517
+    },
+    "engineering": {
+      "schema_valid": true,
+      "deterministic_seed": 42,
+      "elapsed_ms": 10035.32,
+      "total_ops": 736,
+      "stage_counts": {
+        "underpaint": 156,
+        "mid": 260,
+        "detail": 320,
+        "contour": 0
+      },
+      "slic_regions": 15,
+      "replay_mae": 0.0
+    },
+    "style_name": "oil_matisse_boats"
+  },
+  {
+    "image": "06_fabric",
+    "variant": "impressionist_oil",
+    "structure": {
+      "multiscale_edge_f1": 0.7208,
+      "lowfreq_luma_ssim": 0.8333
+    },
+    "style": {
+      "lab_shift_from_content": 5.439,
+      "lab_dist_to_target": null,
+      "band_energy": {
+        "low": 0.8979,
+        "mid": 0.0704,
+        "high": 0.0317
+      },
+      "orientation_entropy": 0.8477
+    },
+    "engineering": {
+      "schema_valid": true,
+      "deterministic_seed": 42,
+      "elapsed_ms": 8419.46,
+      "total_ops": 711,
+      "stage_counts": {
+        "underpaint": 131,
+        "mid": 260,
+        "detail": 320,
+        "contour": 0
+      },
+      "slic_regions": 22,
+      "replay_mae": 0.0
+    },
+    "style_name": "impressionist_oil"
+  },
+  {
+    "image": "06_fabric",
+    "variant": "cel_anime",
+    "structure": {
+      "multiscale_edge_f1": 0.6857,
+      "lowfreq_luma_ssim": 0.5646
+    },
+    "style": {
+      "lab_shift_from_content": 50.439,
+      "lab_dist_to_target": null,
+      "band_energy": {
+        "low": 0.8619,
+        "mid": 0.1106,
+        "high": 0.0275
+      },
+      "orientation_entropy": 0.8345
+    },
+    "engineering": {
+      "schema_valid": true,
+      "deterministic_seed": 42,
+      "elapsed_ms": 7662.77,
+      "total_ops": 750,
+      "stage_counts": {
+        "underpaint": 170,
+        "mid": 240,
+        "detail": 260,
+        "contour": 80
+      },
+      "slic_regions": 33,
+      "replay_mae": 0.0
+    },
+    "style_name": "cel_anime"
+  },
+  {
+    "image": "06_fabric",
+    "variant": "ref_matisse_boats",
+    "structure": {
+      "multiscale_edge_f1": 0.7174,
+      "lowfreq_luma_ssim": 0.8299
+    },
+    "style": {
+      "lab_shift_from_content": 7.053,
+      "lab_dist_to_target": 8.996,
+      "band_energy": {
+        "low": 0.8953,
+        "mid": 0.0711,
+        "high": 0.0335
+      },
+      "orientation_entropy": 0.8344
+    },
+    "engineering": {
+      "schema_valid": true,
+      "deterministic_seed": 42,
+      "elapsed_ms": 9414.79,
+      "total_ops": 714,
+      "stage_counts": {
+        "underpaint": 134,
+        "mid": 260,
+        "detail": 320,
+        "contour": 0
+      },
+      "slic_regions": 22,
+      "replay_mae": 0.0
+    },
+    "style_name": "oil_matisse_boats"
+  }
+]

@@ -1,0 +1,292 @@
+[
+  {
+    "budget": "167K",
+    "name": "R2_y_only",
+    "selected_q": 4.5,
+    "selected_qc": null,
+    "gzip_bytes": 170954,
+    "util": 0.9997,
+    "time_s": 74.121,
+    "mae": 3.9723,
+    "chroma_mae": 1.7199,
+    "tent_chroma_mae": 5.024,
+    "sky_hf": 0.9869,
+    "ground_hf": 0.953,
+    "stars_weak_8_16": {
+      "n": 5186,
+      "hits": 5152,
+      "recall": 0.9934
+    },
+    "stars_mid_16_20": {
+      "n": 1658,
+      "hits": 1656,
+      "recall": 0.9988
+    },
+    "stars_bright_20p": {
+      "n": 6331,
+      "hits": 6331,
+      "recall": 1.0
+    }
+  },
+  {
+    "budget": "167K",
+    "name": "R3_y_shadow_perc",
+    "selected_q": 4.5,
+    "selected_qc": null,
+    "gzip_bytes": 170913,
+    "util": 0.9994,
+    "time_s": 83.737,
+    "mae": 3.9742,
+    "chroma_mae": 1.7199,
+    "tent_chroma_mae": 5.0236,
+    "sky_hf": 0.9867,
+    "ground_hf": 0.9533,
+    "stars_weak_8_16": {
+      "n": 5186,
+      "hits": 5155,
+      "recall": 0.994
+    },
+    "stars_mid_16_20": {
+      "n": 1658,
+      "hits": 1655,
+      "recall": 0.9982
+    },
+    "stars_bright_20p": {
+      "n": 6331,
+      "hits": 6330,
+      "recall": 0.9998
+    }
+  },
+  {
+    "budget": "167K",
+    "name": "YCbCr_RDO",
+    "selected_q": 5.25,
+    "selected_qc": 8.0,
+    "gzip_bytes": 170956,
+    "util": 0.9997,
+    "time_s": 216.297,
+    "mae": 3.9038,
+    "chroma_mae": 1.4846,
+    "tent_chroma_mae": 1.8647,
+    "sky_hf": 0.9841,
+    "ground_hf": 0.9472,
+    "stars_weak_8_16": {
+      "n": 5186,
+      "hits": 5127,
+      "recall": 0.9886
+    },
+    "stars_mid_16_20": {
+      "n": 1658,
+      "hits": 1652,
+      "recall": 0.9964
+    },
+    "stars_bright_20p": {
+      "n": 6331,
+      "hits": 6331,
+      "recall": 1.0
+    }
+  },
+  {
+    "budget": "167K",
+    "name": "YCbCr_RDO_YDC",
+    "selected_q": 5.5,
+    "selected_qc": 8.0,
+    "gzip_bytes": 171002,
+    "util": 1.0,
+    "time_s": 205.307,
+    "mae": 2.3804,
+    "chroma_mae": 1.4994,
+    "tent_chroma_mae": 1.8943,
+    "sky_hf": 0.9882,
+    "ground_hf": 0.9744,
+    "stars_weak_8_16": {
+      "n": 5186,
+      "hits": 5170,
+      "recall": 0.9969
+    },
+    "stars_mid_16_20": {
+      "n": 1658,
+      "hits": 1658,
+      "recall": 1.0
+    },
+    "stars_bright_20p": {
+      "n": 6331,
+      "hits": 6331,
+      "recall": 1.0
+    }
+  },
+  {
+    "budget": "167K",
+    "name": "YCbCr_RDO_Regions",
+    "selected_q": 5.0,
+    "selected_qc": 5.25,
+    "gzip_bytes": 170971,
+    "util": 0.9998,
+    "time_s": 215.119,
+    "mae": 3.9167,
+    "chroma_mae": 1.538,
+    "tent_chroma_mae": 1.3936,
+    "sky_hf": 0.9852,
+    "ground_hf": 0.9493,
+    "stars_weak_8_16": {
+      "n": 5186,
+      "hits": 5138,
+      "recall": 0.9907
+    },
+    "stars_mid_16_20": {
+      "n": 1658,
+      "hits": 1654,
+      "recall": 0.9976
+    },
+    "stars_bright_20p": {
+      "n": 6331,
+      "hits": 6331,
+      "recall": 1.0
+    }
+  },
+  {
+    "budget": "512K",
+    "name": "R2_y_only",
+    "selected_q": 1.0,
+    "selected_qc": null,
+    "gzip_bytes": 282728,
+    "util": 0.5393,
+    "time_s": 98.226,
+    "mae": 3.8233,
+    "chroma_mae": 1.72,
+    "tent_chroma_mae": 5.0264,
+    "sky_hf": 0.9941,
+    "ground_hf": 0.9675,
+    "stars_weak_8_16": {
+      "n": 5186,
+      "hits": 5171,
+      "recall": 0.9971
+    },
+    "stars_mid_16_20": {
+      "n": 1658,
+      "hits": 1657,
+      "recall": 0.9994
+    },
+    "stars_bright_20p": {
+      "n": 6331,
+      "hits": 6331,
+      "recall": 1.0
+    }
+  },
+  {
+    "budget": "512K",
+    "name": "R3_y_shadow_perc",
+    "selected_q": 1.0,
+    "selected_qc": null,
+    "gzip_bytes": 282728,
+    "util": 0.5393,
+    "time_s": 100.331,
+    "mae": 3.8233,
+    "chroma_mae": 1.72,
+    "tent_chroma_mae": 5.0264,
+    "sky_hf": 0.9941,
+    "ground_hf": 0.9675,
+    "stars_weak_8_16": {
+      "n": 5186,
+      "hits": 5171,
+      "recall": 0.9971
+    },
+    "stars_mid_16_20": {
+      "n": 1658,
+      "hits": 1657,
+      "recall": 0.9994
+    },
+    "stars_bright_20p": {
+      "n": 6331,
+      "hits": 6331,
+      "recall": 1.0
+    }
+  },
+  {
+    "budget": "512K",
+    "name": "YCbCr_RDO",
+    "selected_q": 0.5,
+    "selected_qc": 1.75,
+    "gzip_bytes": 524278,
+    "util": 1.0,
+    "time_s": 504.502,
+    "mae": 3.1352,
+    "chroma_mae": 0.4931,
+    "tent_chroma_mae": 0.5074,
+    "sky_hf": 0.994,
+    "ground_hf": 0.9674,
+    "stars_weak_8_16": {
+      "n": 5186,
+      "hits": 5170,
+      "recall": 0.9969
+    },
+    "stars_mid_16_20": {
+      "n": 1658,
+      "hits": 1658,
+      "recall": 1.0
+    },
+    "stars_bright_20p": {
+      "n": 6331,
+      "hits": 6331,
+      "recall": 1.0
+    }
+  },
+  {
+    "budget": "512K",
+    "name": "YCbCr_RDO_YDC",
+    "selected_q": 1.0,
+    "selected_qc": 1.5,
+    "gzip_bytes": 524288,
+    "util": 1.0,
+    "time_s": 516.063,
+    "mae": 0.7128,
+    "chroma_mae": 0.3963,
+    "tent_chroma_mae": 0.4007,
+    "sky_hf": 0.999,
+    "ground_hf": 0.9977,
+    "stars_weak_8_16": {
+      "n": 5186,
+      "hits": 5186,
+      "recall": 1.0
+    },
+    "stars_mid_16_20": {
+      "n": 1658,
+      "hits": 1658,
+      "recall": 1.0
+    },
+    "stars_bright_20p": {
+      "n": 6331,
+      "hits": 6331,
+      "recall": 1.0
+    }
+  },
+  {
+    "budget": "512K",
+    "name": "YCbCr_RDO_Regions",
+    "selected_q": 0.5,
+    "selected_qc": 1.75,
+    "gzip_bytes": 524142,
+    "util": 0.9997,
+    "time_s": 501.183,
+    "mae": 3.1357,
+    "chroma_mae": 0.4958,
+    "tent_chroma_mae": 0.4428,
+    "sky_hf": 0.994,
+    "ground_hf": 0.9674,
+    "stars_weak_8_16": {
+      "n": 5186,
+      "hits": 5171,
+      "recall": 0.9971
+    },
+    "stars_mid_16_20": {
+      "n": 1658,
+      "hits": 1658,
+      "recall": 1.0
+    },
+    "stars_bright_20p": {
+      "n": 6331,
+      "hits": 6331,
+      "recall": 1.0
+    }
+  }
+]

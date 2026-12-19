@@ -1,0 +1,17 @@
+{
+  "scope": "Six-genre high-frequency ablation (m392), 167 KiB, mean over six scenes; values from plans/photo_reconstruction/ITERATION_LOG.md M3.9.2",
+  "H0_legacy_16x16_overlap_abs_y_json": {
+    "mae": 5.246,
+    "ssim": 0.8774,
+    "hf_corr": 0.8487,
+    "hf_amp": 0.82,
+    "hf_mae": 3.108
+  },
+  "H3a_8x8_nonoverlap_hf_weighted_block_rle_v1": {
+    "mae": 4.033,
+    "ssim": 0.9367,
+    "hf_corr": 0.9717,
+    "hf_amp": 0.988,
+    "hf_mae": 1.597
+  }
+}
