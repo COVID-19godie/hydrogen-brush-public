@@ -1,6 +1,6 @@
 # Hydrogen — 让 AI 逐笔绘画，让画师接着创作
 
-[English README](README.md) · [中文技术报告](docs/reports/RELEASE_REPORT_ZH.md) · [画师手册](docs/ARTIST_GUIDE.md) · [署名与商业合作](COMMERCIAL_AND_ATTRIBUTION.md)
+[English README](README.md) · [论文 PDF](paper/main.pdf) · [中文阅读版](paper/paper_zh.md) · [中文技术报告](docs/reports/RELEASE_REPORT_ZH.md) · [画师手册](docs/ARTIST_GUIDE.md) · [署名与商业合作](COMMERCIAL_AND_ATTRIBUTION.md)
 
 Hydrogen 是一个可编程绘画引擎。AI 可以用画笔铺色、塑形、调整光影。画师可以在 Krita、MyPaint 或 GIMP 中打开分层的 `.ora` 工程，修改其中一层，再交给 AI 继续画。
 

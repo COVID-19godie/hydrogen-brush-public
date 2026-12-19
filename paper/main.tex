@@ -1,0 +1,623 @@
+\documentclass[10pt]{article}
+
+\usepackage[margin=0.95in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath}
+\usepackage{newtxtext,newtxmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\usepackage{xurl}
+
+\captionsetup{font=small,labelfont=bf}
+\setlist[itemize]{leftmargin=1.35em,itemsep=2pt,topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em,itemsep=2pt,topsep=3pt}
+
+\title{\bfseries Hydrogen Brush: A Deterministic Scene-IR Painting Engine\\ and Closed-Loop Benchmark for JSON-Native Image Agents}
+
+\author{Zhang Mingge\thanks{Independent researcher, high-school physics teacher and graphics enthusiast. GitHub: \url{https://github.com/COVID-19godie}; code: \url{https://github.com/COVID-19godie/hydrogen-brush-public}; interactive viewer: \url{https://covid-19godie.github.io/hydrogen-brush/}; benchmark data: \url{https://huggingface.co/datasets/Zhang-mg/hydrogen-brush-benchmark}.}}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Most image generators write pixels directly, as a dense raster or as patch tokens, which makes them large, expensive to edit and hard to audit. Hydrogen Brush takes a different route: the language model allocates, and a deterministic engine draws. The model reads a compact observation and answers with four JSON fields; the engine fits every primitive, spends the payload budget and renders the image. The system is open source (Apache-2.0) and rests on four ideas. Information is reduced in stages, from pixel matrix to Scene IR, from Scene IR to a $4{\times}4$ error grid of 64 scalars (or two thumbnails), and from observation to a four-field decision. The boundary between model and engine is explicit and audited: bad regions are rejected and logged, and requested and realised budgets are both kept. The executor closes a hard byte budget of about $165$\,KiB gzip ($171{,}008$ bytes), splitting what is left after a frozen $\approx 95$\,KB initial scene between local geometry and a sparse DCT residual. And each turn runs in a fresh context, with all state kept in Scene IR files, checkpoints and logs. The same engine also paints stroke by stroke with a \texttt{libmypaint}-backed physical brush and exports layered OpenRaster (\texttt{.ora}) files editable in Krita, MyPaint or GIMP. Two preliminary capabilities outside the benchmark, JSON-driven style transfer and tag-based local edits (Section~\ref{sec:ongoing}), point toward editing and eventually generating images, though neither is evaluated here.
+
+In a zero-shot benchmark on two photographs, local 4B and 9B models and a cloud VLM are compared with non-LLM allocators. In the current protocol batch (\texttt{m381b}), 4 of 16 model runs beat the reference-tuned A2-sweep baseline on MAE and none beats it on both MAE and SSIM; the earlier batch \texttt{m381} gives 6 of 16 and 3 of 16, with several rankings reversed. A local 4B text-only model nevertheless completes the loop in 223--256 output tokens and reaches the same MAE band as the tuned baseline on the portrait (1.66--1.76 against 1.74--1.75). Every plan can be audited and replayed deterministically, which makes the setup a candidate environment for verifiable-reward training. Code, dataset and all 92 logged runs are released.
+\end{abstract}
+
+\section{Introduction}
+
+Modern image generation is dominated by models that synthesise pixels or dense patch tokens~\cite{oord2017vqvae,esser2021vqgan,rombach2022ldm}. These systems are expressive, but their outputs are typically flat rasters: there is no stroke history, no editable layer structure, and no explicit, compact program describing how the image was made. Editing usually requires re-conditioning a large model rather than changing a small, interpretable piece of state.
+
+A different decomposition leaves the language model with the work it does well, reading compact structural summaries and writing structured text, and gives every continuous computation to an engine that can be run, inspected and re-run. Work on vector graphics has shown that images can be written as compact sets of curves or primitives~\cite{ha2017sketchrnn,li2020diffvg,reddy2021im2vec,jain2023vectorfusion,rodriguez2024starvector}, and work on layered generation has argued for editable layer outputs~\cite{li2024layerdiffusion}. Agent research points the same way from the other side: systems that act, look at the result and revise do better than one-shot generators~\cite{yao2023react,schick2023toolformer,wang2023voyager,madaan2023selfrefine,shinn2023reflexion}. Du et al.~\cite{du2026sketch} bring this to sketching, with an agent that draws one part at a time and watches the picture.
+
+Hydrogen Brush follows that line but commits to one specific idea: image reconstruction is a byte-budgeted allocation problem. The model decides where budget should go and how much each representation channel gets. The engine decides how to realise that allocation and guarantees the byte budget. The same engine also drives a physical painting pipeline built on \texttt{libmypaint} and xuan-paper ink physics, and writes layered \texttt{.ora} files that a human artist can pick up.
+
+\paragraph{Design intuition: the painter's workflow.}
+A painter does not paint pixel by pixel. With half-closed eyes, a painter judges large value relationships first. Limited attention and time go to a few focal regions. The hand relies on trained brush dynamics instead of solving coordinates analytically. The canvas itself holds the state: the painter steps back, compares the current picture with the reference, and decides the next stroke. Finished layers can pass to another artist. Each habit has a counterpart here: squinting corresponds to the $4{\times}4$ error grid or thumbnails; attention allocation to ROI priorities and the geometry/DCT budget share; hand dynamics to the deterministic solver and physical brush engine; stepping back to context release with externalised scene state; and hand-off to bidirectional \texttt{.ora} layers. This is a design intuition, not a cognitive claim; Section~\ref{sec:analogy} notes where the analogy breaks down.
+
+\paragraph{Four pillars.}
+\begin{enumerate}
+  \item \textbf{Information dimensionality reduction.} The image is reduced three times: to a structured Scene IR representation, to a compact observation (64 grid scalars or two images), and to a four-field decision made of \texttt{diagnosis}, \texttt{geometry\_share}, \texttt{dct\_quant\_step} and at most three ROI boxes. A 4B text-only model never sees or writes pixels.
+  \item \textbf{Responsibility boundary and audit.} The model performs semantic diagnosis and resource allocation only. All coordinate transforms, primitive fitting, pruning/reallocation, gzip calibration, DCT coefficient search and rendering are deterministic. Plans are validated: malformed, out-of-range or degenerate ROIs are explicitly rejected and logged; raw and realised allocation values are both recorded so fidelity can be checked.
+  \item \textbf{Budgeted allocation loop.} The scene must fit in $171{,}008$ bytes of gzipped Scene IR. Starting from a frozen $\approx 95$\,KB initial scene, the model's \texttt{geometry\_share} splits the remaining bytes between local geometric primitives and a global sparse DCT residual; ROI priorities split the geometric share; the executor calibrates fit size in a closed loop and binary-searches the DCT coefficient count to fill the budget.
+  \item \textbf{Context release.} Every model call is a single stateless turn. Only the current minimal observation is sent, and the conversation history is dropped. The state that counts lives on disk (Scene IR JSON, checkpoints, \texttt{.ora}, run logs) and is re-projected on demand, for example through a token-saving semantic region summary. Context cost per turn stays flat however many rounds a task takes.
+\end{enumerate}
+
+\paragraph{Contributions.}
+\begin{itemize}
+  \item \textbf{Architecture and system.} An open-source engine that combines a deterministic multi-primitive Scene IR (sub-pixel curves, gradient meshes, anisotropic Gaussian splats, ridge-traced fibres, procedural texture, sparse DCT field), a hybrid ``Art Director'' interface in which a model allocates resources and an executor realises them under an explicit byte budget, and a physical brush layer with wet paint pickup, surface relief, trial/undo stroke selection and bidirectional \texttt{.ora} export.
+  \item \textbf{Dimensionality reduction and bounded context.} We formalise the image$\to$representation$\to$observation$\to$decision reduction, document the stateless loop with externalised state, and describe the validation and audit records that make each allocation checkable.
+  \item \textbf{Benchmark protocol and non-LLM allocators.} A reproducible, budget-matched benchmark for JSON-native image agents: two real photographs, a $\approx 165$\,KiB gzip payload budget, zero-AI baselines that act as non-LLM allocation policies (pure DCT A2, reference-tuned A2-sweep, fixed heuristic A3), three observation modes (V0/V1/V2), four model families, deterministic metrics and run-level provenance. All 92 logged runs are public, and every table row in this paper maps to a run identifier.
+  \item \textbf{Zero-shot evidence.} Two protocol batches show that zero-shot rankings are not stable: in the current batch \texttt{m381b}, 4 of 16 model runs beat A2-sweep on MAE and none beats it on both MAE and SSIM; in \texttt{m381}, 6 of 16 beat A2 on MAE and 3 of 16 on both. Several rankings flip between batches, and the single-cell margins are smaller than the batch-to-batch spread. At this sample size, zero-shot LLM planning is not shown to beat a tuned DCT codec.
+  \item \textbf{What the evidence supports.} A local 4B text-only model drives the full JSON$\to$engine loop in 223--256 output tokens and lands in the same MAE band as a tuned DCT baseline on the portrait; the executor honours the byte budget ($98.5$--$99.9\%$ utilisation in \texttt{m381b}) and tracks requested geometry shares; and the renderer is deterministic and cheap to re-evaluate.
+\end{itemize}
+
+\paragraph{Evidence disclosure.}
+The benchmark is small: two photographs, one run per cell. We present it as a protocol and a baseline record, not as a state-of-the-art result. Sections~\ref{sec:results} and~\ref{sec:limitations} give the complete numbers, batch definitions and limitations, including degenerate rows in the public leaderboard.
+
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Structured and vector image synthesis.}
+Sketch-RNN~\cite{ha2017sketchrnn} models drawings as sequences of pen strokes. Differentiable rasterisation of vector primitives~\cite{li2020diffvg} enables gradient-based fitting of curves and shapes. Im2Vec~\cite{reddy2021im2vec} synthesises vector graphics without vector supervision; VectorFusion~\cite{jain2023vectorfusion} distils pixel diffusion models into SVG; StarVector~\cite{rodriguez2024starvector} generates SVG code from images and text with a vision--language model. These works train models to emit or optimise vector primitives directly. Hydrogen Brush differs in two ways: (i) the representation is a heterogeneous Scene IR including raster-friendly primitives (Gaussian splats, sparse DCT) as well as vector primitives, executed deterministically under an explicit byte budget; and (ii) the language model emits only a small planning decision, while a deterministic engine performs the local fitting. This keeps the model's action space tiny and interpretable.
+
+\paragraph{Layered, editable generation and painting tools.}
+LayerDiffusion~\cite{li2024layerdiffusion} explores layered image generation with diffusion models. In parallel, open painting software such as MyPaint and its \texttt{libmypaint} brush engine provide physical brush dynamics, and the OpenRaster specification~\cite{openraster} provides a layered interchange format editable in Krita, MyPaint and GIMP. We build on these open components: our physical brush layer wraps \texttt{libmypaint}~\cite{mypaint} through a C bridge, adds ink-paper physics and cel anti-clipping, and exchanges layered \texttt{.ora} projects bidirectionally with human artists. Our focus here, however, is the Scene IR benchmark; the painting layer is described as part of the system and demonstrated qualitatively.
+
+\paragraph{Agents with iterative feedback and tool use.}
+ReAct~\cite{yao2023react}, Toolformer~\cite{schick2023toolformer} and Voyager~\cite{wang2023voyager} established language agents that act, observe the environment and refine their behaviour. Self-Refine~\cite{madaan2023selfrefine} and Reflexion~\cite{shinn2023reflexion} use textual self-feedback to improve outputs iteratively. Du et al.~\cite{du2026sketch} is closest to our motivation: an agent that sketches one part at a time using visual feedback. Hydrogen Brush shares the iterative visual feedback spirit but differs in instrumentation: every action is a compact JSON record, every render is deterministic, every metric is computed exactly, and each turn runs in a fresh context against externalised state, which enables a purely quantitative comparison against non-AI codec and heuristic baselines.
+
+\paragraph{Verifiable rewards and multimodal models.}
+Post-training pipelines increasingly rely on preference data~\cite{rafailov2023dpo} and on reinforcement learning with verifiable rewards, as in DeepSeekMath's GRPO~\cite{shao2024deepseekmath} and DeepSeek-R1~\cite{deepseekai2025r1}. Vision--language models such as LLaVA~\cite{liu2023llava}, DeepSeek-VL2~\cite{wu2024deepseekvl2} and the Qwen3 family~\cite{yang2025qwen3} provide the multimodal backbones we evaluate. Our roadmap (Section~\ref{sec:roadmap}) proposes using the deterministic renderer as a reward oracle for this class of training, but the present paper only evaluates off-the-shelf, zero-shot models.
+
+\paragraph{Codec baselines.}
+Our zero-AI baseline A2 is a DCT-based image codec~\cite{ahmed1974dct} constrained to the same gzip payload budget as the Scene IR scenes. Standard image-quality metrics (MAE in pixel space and SSIM~\cite{wang2004ssim}) are used throughout; end-to-end learned compression~\cite{balle2017} and neural tokenisers~\cite{oord2017vqvae,esser2021vqgan} are out of scope and motivate future baselines.
+
+\section{Hybrid Architecture: LLM as Resource Allocator, Deterministic Engine as Executor}
+\label{sec:system}
+
+\subsection{Overview and design requirements}
+
+Hydrogen Brush is built around five requirements: (1) \emph{compact, structured image state} that both a model and a renderer can read and edit; (2) \emph{deterministic, resolution-independent rendering} that is bit-reproducible from the same scene and seeds; (3) \emph{explicit byte accounting}, with a payload whose gzipped size can be measured and constrained; (4) \emph{editable layered output} via standard \texttt{.ora} files; and (5) a \emph{physical brush mode} beyond reconstruction.
+
+The resulting architecture is hybrid (Figure~\ref{fig:loop}). A model plays the Art Director: it receives a compact observation and emits a small JSON plan. A deterministic executor owns everything else, including coordinate normalisation, region fitting, byte calibration, sparse DCT residual fitting and rendering. A benchmark run has three steps. The engine builds a shared initial canvas and compares it with the reference, producing a $4{\times}4$ grid of regional errors and aggregate statistics. The model answers with its JSON decision. The executor then renders the final image under the shared budget.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  font=\small,
+  box/.style={draw, rounded corners=2pt, align=left, inner sep=6pt, text width=0.86\textwidth},
+  arr/.style={-{Latex[length=2.2mm]}, thick}
+]
+\node[box] (n1) {\textbf{1. Shared initial canvas.} The engine builds the base scene (Scene IR primitives and a coarse frequency field) and computes a $4{\times}4$ regional error grid against the reference photograph.};
+\node[box, below=6mm of n1] (n2) {\textbf{2. Observation to the model.} \texttt{V0}: error statistics only (text-only). \texttt{V1}: reference image and current render. \texttt{V2}: \texttt{V1} plus the $4{\times}4$ error grid. The model emits JSON with \texttt{diagnosis}, \texttt{geometry\_share}, \texttt{dct\_quant\_step} and up to three ROI boxes.};
+\node[box, below=6mm of n2] (n3) {\textbf{3. Deterministic execution.} The executor validates and audits the plan, fits local geometry inside each ROI, binary-searches the remaining bytes into the global DCT residual field, and calibrates the payload to the shared budget ($\approx 165$\,KiB gzip). Outputs: lossless PNG, scene JSON, and metrics (MAE, SSIM, bytes, tokens).};
+\draw[arr] (n1) -- (n2);
+\draw[arr] (n2) -- (n3);
+\end{tikzpicture}
+\caption{The closed-loop Art Director protocol. The model's action space is a few structured fields; validation, byte accounting and rendering are deterministic.}
+\label{fig:loop}
+\end{figure}
+
+\subsection{Information dimensionality reduction}
+\label{sec:reduction}
+
+The pipeline reduces information in three explicit stages (Table~\ref{tab:reduction}). Write $x \in [0,255]^{H\times W\times 3}$ for the reference image. The engine holds a Scene IR state $r=\Phi(x)$ whose gzip size never exceeds $B$. The model does not consume $x$. It consumes a low-dimensional observation $o=\Psi(r,x)$, either a $4{\times}4$ grid of regional statistics (16 cells, each with bounding box, MAE, edge MAE and high-frequency residual) or two images, the reference and the current render. From this it produces a decision $a=\pi_\theta(o)$: a free-text \texttt{diagnosis} kept as a human-readable rationale and not executed, a scalar \texttt{geometry\_share}, a scalar \texttt{dct\_quant\_step}, and at most three ROI boxes with priority and purpose. The executor then computes the refined state deterministically, $r' = E(r, a; x, B)$.
+
+\begin{table}[t]
+\centering
+\small
+\caption{Three-level information dimensionality reduction in the benchmark loop. The model acts only on the low-dimensional observation and emits the low-dimensional decision.}
+\label{tab:reduction}
+\begin{tabular}{@{}p{0.16\textwidth}p{0.36\textwidth}p{0.40\textwidth}@{}}
+\toprule
+Level & Raw form & Reduced form used by the model / executor \\
+\midrule
+Representation & $H{\times}W{\times}3$ pixel image (e.g.\ $427{\times}640{\times}3 \approx 8.2\times 10^5$ values) & Scene IR: gradient meshes, Gaussian splats, fibres, texture and sparse DCT; serialised JSON with gzip budget $B=171{,}008$\,B; frozen initial scene $\approx 95$\,KB \\
+Observation & Full reference and current render & \texttt{V0}: $4{\times}4$ grid of (bbox, MAE, edge MAE, HF residual) = 64 scalars; \texttt{V1}: two images; \texttt{V2}: two images + grid \\
+Decision & Coordinates of thousands of primitives & Four fields: \texttt{diagnosis} (text), \texttt{geometry\_share}, \texttt{dct\_quant\_step}, $\le 3$ ROIs with \texttt{bbox}, \texttt{priority}, \texttt{purpose} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Because the observation is this small, a 4B text-only model can take part: it reads 64 numbers and writes 223--256 output tokens for a complete plan (Section~\ref{sec:results}). The free-text \texttt{diagnosis} is retained for interpretability and has no effect on execution; all executed control flows through the three numeric fields and the ROI list.
+
+\subsection{Responsibility boundary, plan validation and audit}
+\label{sec:boundary}
+
+Table~\ref{tab:boundary} states the division of labour. The model is responsible for semantic diagnosis, \emph{spatial allocation} (which regions matter, via ROIs and priorities), \emph{modality allocation} (how much of the remaining budget goes to local geometry versus global DCT residual, via \texttt{geometry\_share}) and \emph{rate control} (residual quantisation quality, via \texttt{dct\_quant\_step}). It never emits primitive parameters, coordinates of fitted shapes, pixel values or raw byte sizes. The engine owns every continuous computation and every byte.
+
+\begin{table}[t]
+\centering
+\small
+\caption{Responsibility boundary between the language model and the deterministic engine.}
+\label{tab:boundary}
+\begin{tabular}{@{}p{0.10\textwidth}p{0.40\textwidth}p{0.40\textwidth}@{}}
+\toprule
+ & LLM (Art Director) & Deterministic engine (executor / renderer) \\
+\midrule
+Input & Observation (grid or images), protocol and JSON schema & Reference RGB, current base, byte budget $B$, validated plan \\
+Output & JSON plan: diagnosis, geometry share, quantisation step, $\le 3$ ROIs & Scene IR nodes, rendered PNG, gzip byte counts, MAE/SSIM and audit record \\
+Duties & Semantic diagnosis; region selection and priority; geometry vs.\ DCT budget share; quantisation step & Pixel coordinates; ROI fitting; pruning and reallocation; gzip calibration; DCT coefficient search; rendering \\
+Explicitly out of scope & Writing primitive parameters or coordinates; producing pixels; directly controlling file size & Semantic judgement; style decisions; replacing model calls at render time \\
+Failure handling & Malformed/out-of-range/degenerate ROIs are rejected and logged; scalar fields are clipped to a safe window & Stops when budget is exhausted or coefficients are saturated; records requested vs.\ realised allocation \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Plan schema and validation.}
+The prompt requests a short \texttt{diagnosis}, a \texttt{geometry\_share} in $[0.0,0.7]$ (a fraction of the remaining budget), a \texttt{dct\_quant\_step} in $[1.5,3.0]$, and at most three ROI boxes \texttt{[x0,y0,x1,y1]} in $[0,1]$ normalised coordinates (origin top-left, $xyxy$), each with a priority in $[0.1,1.0]$ and a purpose in \{\texttt{structure}, \texttt{edge}, \texttt{texture}\}. The executor then applies a safety window: \texttt{geometry\_share} is clipped to $[0,0.85]$, \texttt{dct\_quant\_step} to $[1.5,3.5]$, and priorities to at least $0.05$; raw and realised values are both recorded. An illustrative plan is shown below; it is not a verbatim logged output.
+\begin{verbatim}
+{
+  "diagnosis": "Facial features and hair edges show high residual error;
+                background is smooth",
+  "geometry_share": 0.25,
+  "dct_quant_step": 2.2,
+  "rois": [{"bbox": [0.32, 0.18, 0.65, 0.52],
+            "priority": 1.0, "purpose": "eyes_face"}]
+}
+\end{verbatim}
+
+\paragraph{Strict validation and audit.}
+ROI geometry is validated strictly and never silently clipped. A ROI is rejected and a reason is logged if its \texttt{bbox} is not a list of four numbers, if any coordinate lies outside $[0,1]$, if its width or height is at most $0.03$ (degenerate), or if more than three ROIs are supplied (the excess is counted as requested and rejected). The audit record stores \texttt{roi\_requested}, \texttt{roi\_accepted}, \texttt{roi\_rejected}, \texttt{rejection\_reasons}, the schema validity flag, and the cleaned plan. Model failures therefore remain visible in the record instead of being absorbed by an automatic repair.
+
+\paragraph{Observation modes.}
+\texttt{V0} is a blind text-only mode: the model sees only textual error statistics and must decide what to prioritise without looking at the image. \texttt{V1} provides the reference image and the current render. \texttt{V2} additionally provides the $4{\times}4$ error grid. Comparing the three modes probes whether visual feedback helps a JSON-writing agent; Section~\ref{sec:results} reports that its effect is not monotone in our small sample.
+
+\subsection{Scene IR primitives and deterministic decoding}
+\label{sec:primitives}
+
+A scene is stored as a compact JSON object with canvas dimensions, a mode (\texttt{photo} or painting session) and an ordered list of nodes. Coordinates are normalised to $[0,1]$. Table~\ref{tab:primitives} summarises the primitive types.
+
+\begin{table}[t]
+\centering
+\small
+\caption{Scene IR primitives and their roles. Rendering is deterministic given node parameters and stored random seeds.}
+\label{tab:primitives}
+\begin{tabular}{@{}p{0.15\textwidth}p{0.46\textwidth}p{0.30\textwidth}@{}}
+\toprule
+Primitive & Representation and rendering & Role \\
+\midrule
+\texttt{curve} & Analytic signed-distance-field stroke renderer; variable sub-pixel width ($<1$\,px), opacity and feathering. & Crisp contours, hair, glasses, line work. \\
+\texttt{gradient\_mesh} & Scatter mode (thin-plate-spline interpolation with masks and feathering), Coons patches (bicubic interpolation) and adaptive Delaunay meshes with gradient-guided point allocation; closed-form joint vertex-colour solver. & Low-frequency structure, base layers, smooth shading. \\
+\texttt{gaussian\_splat} & Anisotropic 2D Gaussians with sequential alpha compositing; greedy residual fitting with closed-form L2 colours and local refinement. & Mid- and high-frequency residuals, facial detail. \\
+\texttt{fiber\_trace} & Hessian ridge tracing of hair-like structures with local L2 gain acceptance. & Stranded textures (hair, beard, fibres). \\
+\texttt{texture\_field} & Multi-scale seeded micro-grain. & Fine surface texture. \\
+\texttt{frequency\_field} & Sparse DCT coefficients over 50\% Hann overlapping windows, continuous cosine basis, linear-light encoding. & Global residual coding under the byte budget. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Two solver components support reconstruction. A \emph{joint colour solver} solves vertex colours in closed form under visibility weights induced by the splat stack; a \emph{low-contribution pruning and reallocation} step removes low-impact primitives and re-spends the budget. As a capacity check (not an LLM result), on a $536{\times}674$ portrait with a 5,000-primitive budget the adaptive-mesh-plus-Gaussian baseline reaches MAE 6.524 / SSIM 0.8331; joint colour solving lowers this to 3.668 / 0.8793, and pruning with reallocation reaches 3.428 / 0.8907 in 40.91\,s of pure NumPy/OpenCV computation. At 12,000 geometric primitives plus a sparse DCT field (167.3\,KiB gzipped), the reconstruction reaches MAE 2.370 / SSIM 0.9354 and replays in 0.52\,s. Re-rendering at $4\times$ resolution and down-sampling back to $1\times$ differs from the native $1\times$ render by MAE 0.1191. A small scene (e.g.\ a 24-point forehead mesh) serialises to about 1\,kB, illustrating the compactness of the format.
+
+\subsection{Budgeted resource-allocation loop}
+\label{sec:allocation}
+
+This subsection details what the executor does with a validated plan; all quantities below are taken from the protocol implementation used for batch \texttt{m381b}.
+
+\paragraph{Hard budget and frozen initial scene.}
+Every run must serialise its final Scene IR to at most $B = 167 \times 1024 = 171{,}008$ bytes of gzip (about $165$\,KiB or $169$\,kB). All runs start from a shared frozen initial scene whose JSON is about $95$\,KB gzip, leaving a remainder $B_{\mathrm{rem}} = B - |\mathrm{gz}(\text{init})|$ for the plan.
+
+\paragraph{Two-channel allocation.}
+If the plan contains ROIs and \texttt{geometry\_share} $s>0$, the geometric channel receives $\lfloor s \cdot B_{\mathrm{rem}}\rfloor$ bytes, to be spent on region fitting inside the requested boxes; the rest of $B_{\mathrm{rem}}$ is reserved for the global DCT residual. The geometric share is split among accepted ROIs in proportion to their priorities; a ROI whose target falls below 800 bytes is skipped. For each ROI, an initial primitive budget is estimated as $\mathrm{clip}(\mathrm{round}(\text{target}/14.5), 150, 3500)$ and passed to the deterministic hybrid region optimiser (\texttt{adaptive gradient mesh} plus anisotropic Gaussian splats with pruning/reallocation). The executor then measures the actual gzip increment and re-estimates the primitive budget from the realised bytes per primitive, with at most two calibration attempts and a $\pm15\%$ tolerance around the byte target. After all ROIs are rendered into the scene, the remaining budget is filled by a global sparse DCT residual: \texttt{fit\_frequency\_field} with overlapping Hann windows and the plan's \texttt{dct\_quant\_step}, whose coefficient count is found by a binary search of at most seven iterations, stopping when the serialised payload reaches $98.5\%$ of $B$ or the coefficient count saturates.
+
+\paragraph{Allocation audit.}
+Each run records \texttt{geometry\_share\_requested}, \texttt{geometry\_share\_actual}, the DCT coefficient count, final gzip bytes, budget utilisation percentage, and a plan fidelity score defined as $1 - |s_{\mathrm{req}} - s_{\mathrm{act}}|$. Across the 38 canonical runs of the two reported batches (baselines and model runs), the realised gzip payload ranges from 164.52 to 166.86\,KiB ($\approx 165$\,KiB, or $\approx 169$\,kB), confirming that the executor tracks the shared budget closely. In the 16 model runs of \texttt{m381b}, utilisation is $98.52$--$99.92\%$, requested and realised geometry shares differ by at most $0.06$ (fidelity $\ge 0.94$), and DCT coefficient counts range from 5,165 to 12,178; Table~\ref{tab:alloc} lists the full audit.
+
+\subsection{Context release and deterministic replay}
+\label{sec:context}
+
+A fourth reduction happens across turns rather than within one: \textbf{context release}. Each model call is a fresh single-turn prompt holding only the current minimal observation (grid statistics and/or two images) and the protocol. The previous turn's text, diagnosis, ROI list and reasoning are not carried into the next call; the benchmark harness already works this way, issuing one stateless completion per run. The state that matters lives on disk: the Scene IR JSON, session checkpoints, layered \texttt{.ora} projects and run logs. When a later turn needs to ``remember'', the state is re-projected into a new compact observation instead of being replayed from chat history; in multi-step painting sessions a semantic region summary groups primitives by tag and reports counts, types, bounding boxes and mean colours in a token-saving form.
+
+Context is therefore bounded: the per-turn token cost does not grow with the number of rounds, which is what allows a small local model to participate in long workflows. Errors also cannot accumulate across turns, since a wrong diagnosis or malformed ROI in one turn cannot become a confident ``fact'' for the next. Finally, every turn is an independent, replayable sample. Combined with deterministic rendering, the same plan reproduces the same image, metrics and byte count (replay in 0.52\,s; $4\times{\to}1\times$ consistency MAE 0.1191; Section~\ref{sec:primitives}), and the trajectory is defined by the external state chain rather than by an opaque dialogue buffer. This property is not yet ablated experimentally; we treat it as an architectural commitment and a basis for training (Section~\ref{sec:roadmap}).
+
+\subsection{Physical painting layer and human hand-off}
+\label{sec:painting}
+
+For painterly use, the engine wraps the \texttt{libmypaint} brush engine behind a small C bridge. It supports seven oil-painting techniques with wet paint pickup and surface-relief normals, a xuan-paper ink physics module (bleeding and dry-brush splits), and a cel-shading anti-clipping mode that attenuates line-art alpha under highlights (18\%) and hair/brow overlaps (42\%). A central idea is \emph{competitive stroke trials}: a thin glaze and thick highlights are both tried on the same starting canvas before one is committed, and the other can be rolled back with \texttt{undo}. Every session exports a layered \texttt{project.ora}, which a human artist can edit in Krita, MyPaint or GIMP and hand back to the agent for further work, along with a \texttt{timelapse.mp4}.
+
+As a single qualitative study, on a $724{\times}900$ brushstroke reconstruction of Monet's \emph{Woman with a Parasol} (Figure~\ref{fig:monet}), mean absolute RGB error across saved stages fell from 15.747 to 6.778 while edge F1 rose from 11.45\% to 83.63\%. This study illustrates the painting layer; it is not part of the zero-shot benchmark in Section~\ref{sec:benchmark} and should not be read as a comparative claim.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/monet_study.png}
+\caption{Physical brush study: three saved stages of a brushstroke reconstruction of Monet's \emph{Woman with a Parasol} (reference reproduction from the National Gallery of Art, open access). RGB error falls from 15.747 to 6.778 and edge F1 rises from 11.45\% to 83.63\% across the stages. Single study; not part of the zero-shot benchmark.}
+\label{fig:monet}
+\end{figure}
+
+\section{Benchmark Design}
+\label{sec:benchmark}
+
+\subsection{Scenes and budget}
+
+The benchmark uses two real photographs included in the repository:
+\begin{itemize}
+  \item \texttt{OutdoorPortrait}: a head-and-shoulders outdoor portrait; analysis canvas $427{\times}640$ (reference image $720{\times}1080$).
+  \item \texttt{CityStreet}: a dense street scene with high-frequency architectural detail; analysis canvas $640{\times}394$ (reference image $720{\times}443$).
+\end{itemize}
+Every run is allowed the same gzip payload budget $B = 171{,}008$ bytes ($\approx 165$\,KiB) for its serialised Scene IR (geometry plus sparse DCT coefficients). All model runs are \emph{zero-shot}: none of the models was trained or fine-tuned on Scene IR JSON.
+
+\subsection{Zero-AI baselines as non-LLM allocation policies}
+
+The non-AI baselines can be read as allocation policies that make the same decisions without a language model:
+\begin{itemize}
+  \item \textbf{A2} (batch \texttt{m381}): pure-math DCT codec with a default quantisation step; it effectively spends the whole remainder on the global residual channel (no ROI allocation).
+  \item \textbf{A2-sweep} (batch \texttt{m381b}): the same DCT continuation but with the quantisation step selected per image using the reference photograph ($q=2.2$ for \texttt{OutdoorPortrait}, $q=2.5$ for \texttt{CityStreet}). This per-image selection makes A2-sweep a deliberately strong, reference-tuned baseline: any claimed ``AI gain'' must clear a bar that has already seen the reference.
+  \item \textbf{A3} (batch \texttt{m381b}): a fixed heuristic allocator that switches to a non-zero geometry share (about $20\%$, realised $20.9\%$--$21.3\%$), selects the three highest-error ROI boxes automatically from the error map, and spends the rest on DCT. A3 uses no model, no tokens and no learned weights; it tests whether a model adds anything beyond a simple error-driven allocation heuristic.
+\end{itemize}
+
+In batch \texttt{m381b}, A3 reaches \texttt{OutdoorPortrait} MAE 1.7497 / SSIM 0.9703 and \texttt{CityStreet} MAE 10.0171 / SSIM 0.7759, sitting close to the tuned A2-sweep baseline.
+
+\subsection{Models}
+
+\begin{itemize}
+  \item \textbf{4B} (text-only): \texttt{Qwen3-4B-Instruct-2507-4bit}, run locally with MLX 4-bit quantisation; \texttt{V0} only.
+  \item \textbf{9B-T} (text-only): \texttt{Qwen3.5-9B} MLX 4-bit; \texttt{V0} only.
+  \item \textbf{9B-V} (vision--language): \texttt{Qwythos-9B-v2-OptiQ-4bit} without thinking mode; \texttt{V0}, \texttt{V1}, \texttt{V2}.
+  \item \textbf{M3.1} (cloud vision--language model): \texttt{MiniMax-M3.1-Flash}; \texttt{V0}, \texttt{V1}, \texttt{V2}.
+\end{itemize}
+
+\subsection{Protocol batches}
+
+The leaderboard contains two evaluation batches that differ in protocol and baseline definition, and are therefore reported separately:
+\begin{itemize}
+  \item \textbf{\texttt{m381}} (earlier batch): default A2 baseline; run before the coordinate-protocol and calibration fix; its prompt included an example anchor of 0.2.
+  \item \textbf{\texttt{m381b}} (current protocol batch): explicit $[0,1]$ coordinate protocol, closed-loop gzip calibration, removal of the earlier 0.2 example anchor, and the A2-sweep and A3 baselines.
+\end{itemize}
+Each batch contains 16 canonical model runs (8 model/mode configurations on each of 2 scenes) plus its baselines. Numbers are comparable \emph{within} a batch only. The public \texttt{benchmarks/leaderboard.json} contains 92 logged runs in total; the canonical subset used here excludes earlier preliminary runs (\texttt{m36}) and auxiliary diagnostics. Each canonical model run has an identifier of the form \texttt{\{batch\}\_\{level\}\_\{commander\}\_L3\_\{scene\}\_r01}, where level is \texttt{V0}/\texttt{V1}/\texttt{V2} and commander is one of \texttt{4B}, \texttt{9B-T}, \texttt{9B-V}, \texttt{M3.1}; baselines are \texttt{m381\_A2\_\{scene\}\_r01}, \texttt{m381b\_A2sweep\_\{scene\}} and \texttt{m381b\_A3\_\{scene\}}.
+
+\subsection{Metrics and run policy}
+
+We report two standard metrics against the reference photograph: MAE (mean absolute per-pixel RGB error on a 0--255 scale, lower is better) and SSIM~\cite{wang2004ssim} (0--1, higher is better). The leaderboard also records edge MAE, high-frequency correlation, gzip bytes, token counts, timings and the allocation audit described in Section~\ref{sec:allocation}. Each (model, mode, scene) cell has a single run (\texttt{repeat\_idx=1}); there are no repeated seeds, no error bars and no held-out scenes.
+
+\paragraph{Token-count provenance.}
+Token counts are logged differently by backend and are therefore not strictly comparable across rows. The local MLX runs (\texttt{4B}, \texttt{9B-T}) record completion tokens only (the number of tokens in the generated JSON). The \texttt{9B-V} and \texttt{M3.1} backends record the API usage total, which may include prompt and image tokens. We report the numbers as logged and draw token-efficiency conclusions only where the backend definition is explicit (notably the local 4B output-token count).
+
+\section{Results}
+\label{sec:results}
+
+\subsection{Main comparison}
+
+Table~\ref{tab:m381b} reports the current protocol batch \texttt{m381b} with the tuned A2-sweep baseline, and Table~\ref{tab:m381} reports the earlier batch \texttt{m381} with the default A2 baseline. Both tables reproduce the exact numbers stored in \texttt{benchmarks/leaderboard.json}; all values were programmatically cross-checked against that file. Figure~\ref{fig:qual} shows the five-way visual comparisons for the two scenes from batch \texttt{m381b}.
+
+In \texttt{m381b}, the heuristic allocator A3 sits close to A2-sweep (1.7497/0.9703 and 10.0171/0.7759); among the 16 model runs, only 9B-V \texttt{V2} on \texttt{OutdoorPortrait} (1.6789/0.9706) beats A3 on both metrics, and the \texttt{CityStreet} runs with lower MAE than A3 (9B-V \texttt{V0}/\texttt{V2}, M3.1 \texttt{V0}/\texttt{V1}/\texttt{V2}) all have lower SSIM.
+
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{5pt}
+\caption{Current protocol batch \texttt{m381b}. Baselines: A2-sweep, \texttt{OutdoorPortrait} MAE 1.7448 / SSIM 0.9709; \texttt{CityStreet} MAE 9.8947 / SSIM 0.7835. Heuristic A3: \texttt{OutdoorPortrait} 1.7497 / 0.9703; \texttt{CityStreet} 10.0171 / 0.7759. $\Delta$MAE $=$ model $-$ same-batch A2-sweep (negative is better). All model runs are zero-shot.}
+\label{tab:m381b}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+ & \multicolumn{3}{c}{\texttt{OutdoorPortrait}} & \multicolumn{3}{c}{\texttt{CityStreet}} \\
+\cmidrule(lr){2-4}\cmidrule(l){5-7}
+Model \& mode & MAE & SSIM & $\Delta$MAE & MAE & SSIM & $\Delta$MAE \\
+\midrule
+4B \texttt{V0} (Qwen3-4B)       & 1.7610 & 0.9692 & $+0.0162$ & 10.1956 & 0.7600 & $+0.3009$ \\
+9B-T \texttt{V0} (Qwen3.5-9B)   & 1.7379 & 0.9700 & $-0.0069$ & 10.1104 & 0.7696 & $+0.2157$ \\
+9B-V \texttt{V0} (Qwythos-9B-v2) & 1.7505 & 0.9696 & $+0.0057$ & 10.0153 & 0.7717 & $+0.1206$ \\
+9B-V \texttt{V1}                & 1.7556 & 0.9691 & $+0.0108$ & 10.1420 & 0.7613 & $+0.2473$ \\
+9B-V \texttt{V2}                & \textbf{1.6789} & 0.9706 & \textbf{$-0.0659$} & 10.0080 & 0.7751 & $+0.1133$ \\
+M3.1 \texttt{V0} (MiniMax M3.1-Flash) & 1.8412 & 0.9685 & $+0.0964$ & 9.9620 & 0.7746 & $+0.0673$ \\
+M3.1 \texttt{V1}                & 1.7663 & 0.9704 & $+0.0215$ & 9.6534 & 0.7641 & $-0.2413$ \\
+M3.1 \texttt{V2}                & 1.8233 & 0.9687 & $+0.0785$ & \textbf{9.6334} & 0.7671 & \textbf{$-0.2613$} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{5pt}
+\caption{Earlier batch \texttt{m381}. Baselines: A2, \texttt{OutdoorPortrait} MAE 1.7520 / SSIM 0.9706; \texttt{CityStreet} MAE 9.9315 / SSIM 0.7818. $\Delta$MAE $=$ model $-$ same-batch baseline. Protocol and baseline differ from Table~\ref{tab:m381b}; cross-batch numbers are not comparable.}
+\label{tab:m381}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+ & \multicolumn{3}{c}{\texttt{OutdoorPortrait}} & \multicolumn{3}{c}{\texttt{CityStreet}} \\
+\cmidrule(lr){2-4}\cmidrule(l){5-7}
+Model \& mode & MAE & SSIM & $\Delta$MAE & MAE & SSIM & $\Delta$MAE \\
+\midrule
+4B \texttt{V0} (Qwen3-4B)       & \textbf{1.6633} & \textbf{0.9711} & \textbf{$-0.0887$} & 9.8589 & 0.7784 & $-0.0726$ \\
+9B-T \texttt{V0} (Qwen3.5-9B)   & 1.7815 & 0.9702 & $+0.0295$ & 10.0926 & 0.7709 & $+0.1611$ \\
+9B-V \texttt{V0} (Qwythos-9B-v2) & 1.7540 & 0.9706 & $+0.0020$ & 10.0714 & 0.7708 & $+0.1399$ \\
+9B-V \texttt{V1}                & 1.7520 & 0.9706 & $+0.0000$ & 9.8947 & 0.7835 & $-0.0368$ \\
+9B-V \texttt{V2}                & 1.7825 & 0.9702 & $+0.0305$ & 9.9648 & 0.7756 & $+0.0333$ \\
+M3.1 \texttt{V0} (MiniMax M3.1-Flash) & 1.6657 & 0.9708 & $-0.0863$ & 10.0436 & 0.7611 & $+0.1121$ \\
+M3.1 \texttt{V1}                & 1.7516 & 0.9706 & $-0.0004$ & 9.9317 & 0.7818 & $+0.0002$ \\
+M3.1 \texttt{V2}                & 1.7306 & 0.9704 & $-0.0214$ & 10.0375 & 0.7608 & $+0.1060$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/qual_portrait.png}\\[2pt]
+\includegraphics[width=\textwidth]{figures/qual_citystreet.png}
+\caption{Five-way visual comparison for batch \texttt{m381b}: reference, A2-sweep baseline, local 4B text-only \texttt{V0}, local 9B VLM \texttt{V2}, and cloud MiniMax M3.1-Flash. Panel labels reproduce the numbers of the runs whose files are displayed. At this display scale the reconstructions are close; the numerical differences are analysed in the text.}
+\label{fig:qual}
+\end{figure}
+
+\subsection{Resource-allocation behaviour}
+\label{sec:alloc_results}
+
+Table~\ref{tab:alloc} lists the allocation audit for all 16 model runs in batch \texttt{m381b}. Every plan requested between 3 and 16 ROIs; in every case the executor accepted three and audited the excess as rejected (Section~\ref{sec:boundary}). Requested and realised geometry shares are close: the largest gap is 0.06 (plan fidelity $\ge 0.94$), the DCT coefficient count ranges from 5,165 to 12,178, and budget utilisation stays between 98.52\% and 99.92\%, with final gzip payloads from 168,473 to 170,869 bytes (164.52--166.86\,KiB).
+
+The same audit shows how strongly the allocator follows the prompt. The local 4B model requested \texttt{geometry\_share} 0.60 on both scenes in \texttt{m381b}, whose prompt has no example anchor, whereas in \texttt{m381}, whose prompt carried a 0.2 anchor, its logged geometry share was 0.20 on both scenes. With 16 single runs we make no claim that requested allocation predicts reconstruction quality; the audit is a diagnostic record, not a fitted policy.
+
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\caption{Resource-allocation audit for the 16 zero-shot model runs in batch \texttt{m381b}. \emph{geo} reports requested $\to$ realised \texttt{geometry\_share}; \emph{ROI} reports accepted/requested boxes; \emph{util} is budget utilisation. Token counts follow the backend definitions in Section~\ref{sec:benchmark} (output tokens for local MLX, usage totals for API backends).}
+\label{tab:alloc}
+\begin{tabular}{@{}llccccr@{}}
+\toprule
+Model \& mode & Scene & geo req$\to$act & ROI & DCT coeffs & util (\%) & tokens \\
+\midrule
+4B \texttt{V0}       & CityStreet      & 0.60$\to$0.66 & 3/4  & 5{,}939  & 99.85 & 241 \\
+9B-T \texttt{V0}     & CityStreet      & 0.45$\to$0.44 & 3/16 & 9{,}657  & 99.23 & 701 \\
+9B-V \texttt{V0}     & CityStreet      & 0.45$\to$0.45 & 3/3  & 9{,}559  & 99.44 & 1{,}414 \\
+9B-V \texttt{V1}     & CityStreet      & 0.62$\to$0.64 & 3/3  & 6{,}297  & 99.92 & 1{,}008 \\
+9B-V \texttt{V2}     & CityStreet      & 0.28$\to$0.30 & 3/6  & 12{,}178 & 98.78 & 1{,}972 \\
+M3.1 \texttt{V0}     & CityStreet      & 0.35$\to$0.37 & 3/8  & 10{,}900 & 99.14 & 2{,}130 \\
+M3.1 \texttt{V1}     & CityStreet      & 0.62$\to$0.66 & 3/9  & 5{,}165  & 98.61 & 3{,}283 \\
+M3.1 \texttt{V2}     & CityStreet      & 0.58$\to$0.63 & 3/13 & 6{,}119  & 99.08 & 6{,}741 \\
+\midrule
+4B \texttt{V0}       & OutdoorPortrait & 0.60$\to$0.61 & 3/3  & 7{,}423  & 99.30 & 223 \\
+9B-T \texttt{V0}     & OutdoorPortrait & 0.45$\to$0.46 & 3/5  & 10{,}184 & 99.02 & 258 \\
+9B-V \texttt{V0}     & OutdoorPortrait & 0.55$\to$0.56 & 3/8  & 8{,}282  & 99.07 & 1{,}949 \\
+9B-V \texttt{V1}     & OutdoorPortrait & 0.62$\to$0.62 & 3/5  & 6{,}725  & 98.52 & 1{,}142 \\
+9B-V \texttt{V2}     & OutdoorPortrait & 0.52$\to$0.54 & 3/3  & 8{,}710  & 99.18 & 1{,}896 \\
+M3.1 \texttt{V0}     & OutdoorPortrait & 0.62$\to$0.63 & 3/7  & 6{,}524  & 98.78 & 5{,}322 \\
+M3.1 \texttt{V1}     & OutdoorPortrait & 0.38$\to$0.38 & 3/10 & 11{,}698 & 99.18 & 9{,}166 \\
+M3.1 \texttt{V2}     & OutdoorPortrait & 0.64$\to$0.60 & 3/7  & 7{,}147  & 98.60 & 6{,}521 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Findings}
+
+\paragraph{F1: Under the current protocol, only a minority of runs beat A2 on MAE, and none beat it on both metrics.}
+In batch \texttt{m381b}, across the 16 model runs, 4 beat A2-sweep on MAE: 9B-T \texttt{V0} on \texttt{OutdoorPortrait} ($-0.0069$, negligible, and SSIM is 0.0009 lower), 9B-V \texttt{V2} on \texttt{OutdoorPortrait} ($-0.0659$, SSIM $-0.0003$), and M3.1 \texttt{V1}/\texttt{V2} on \texttt{CityStreet} ($-0.2413$ and $-0.2613$, but SSIM drops by 0.0194 and 0.0164 respectively). None of the 16 runs beats the baseline on both MAE and SSIM. In particular, no local 4B or 9B model beats A2-sweep on \texttt{CityStreet} in either metric.
+
+\paragraph{F2: Rankings flip between batches.}
+In batch \texttt{m381}, with the weaker default A2 baseline, 6 of 16 runs beat A2 on MAE and 3 beat it on both metrics: 4B \texttt{V0} on \texttt{OutdoorPortrait} (1.6633, MAE $+0.0005$ SSIM better), M3.1 \texttt{V0} on \texttt{OutdoorPortrait} (1.6657), and 9B-V \texttt{V1} on \texttt{CityStreet} (9.8947, SSIM $+0.0017$, which is also byte-identical to the later A2-sweep output; see below). In the same batch, the 9B-V \texttt{V2} run on \texttt{OutdoorPortrait} is \emph{worse} than A2 (1.7825), even though the corresponding \texttt{V2} run is the best model on that scene in \texttt{m381b}.
+
+\paragraph{F3: Batch-to-batch spread exceeds the reported single-cell gains.}
+For the 16 matched configurations (8 model/mode settings $\times$ 2 scenes), the absolute MAE difference between the two batches for the same configuration has median 0.087 and ranges from 0.004 to 0.404. For example, 9B-V \texttt{V2} on \texttt{OutdoorPortrait} moves from 1.7825 to 1.6789 ($|\Delta| = 0.1036$), larger than its $-0.0659$ margin over A2-sweep in \texttt{m381b}; M3.1 \texttt{V2} on \texttt{CityStreet} moves from 10.0375 to 9.6334 ($|\Delta| = 0.4041$), larger than its $-0.2613$ margin. Because each cell is a single run and the two batches also differ in protocol and baseline, the apparent gains cannot be distinguished from protocol and run variance at this sample size.
+
+\paragraph{F4: Visual feedback has no monotone effect in this sample.}
+For 9B-V on \texttt{OutdoorPortrait}, MAE follows 1.7505 $\to$ 1.7556 $\to$ 1.6789 for \texttt{V0}$\to$\texttt{V1}$\to$\texttt{V2} in \texttt{m381b}, but 1.7540 $\to$ 1.7520 $\to$ 1.7825 in \texttt{m381}. For M3.1 on \texttt{CityStreet}, it improves monotonically in \texttt{m381b} (9.9620 $\to$ 9.6534 $\to$ 9.6334) but peaks at \texttt{V1} in \texttt{m381} (10.0436 $\to$ 9.9317 $\to$ 10.0375). The hypothesis that visual feedback helps a JSON-writing agent is therefore plausible but untested here; a trained policy and repeated runs are required to settle it.
+
+\paragraph{F5: The text-only 4B model can drive the loop cheaply.}
+Across both batches, the local 4B \texttt{V0} model emits plans in 223--256 completion tokens (241 and 223 in \texttt{m381b}; 256 and 243 in \texttt{m381}); the local 9B-T model records 215--701 completion tokens. The API-backed models log larger usage totals (which may include prompt and image tokens): 911--2067 for 9B-V and 2130--9166 for M3.1. The 4B run in \texttt{m381} even achieves the best \texttt{OutdoorPortrait} MAE of all model runs in that batch (1.6633, MAE slightly better than A2 and SSIM $+0.0005$). Together with the \texttt{m381b} result (1.7610, slightly behind A2-sweep), this is the clearest sign so far that a small model can play the director role at negligible cost: it is competitive in quality terms while using roughly an order of magnitude fewer tokens than the cloud model even under generous accounting.
+
+\subsection{Degenerate and duplicated rows}
+
+The public leaderboard is not deduplicated. In particular, the \texttt{m381} runs \texttt{m381\_V1\_9B-V\_L3\_CityStreet\_r01} and \texttt{m381\_V1\_9B-V\_L3\_OutdoorPortrait\_r01} are byte-identical (same image hashes and metrics) to the baseline outputs \texttt{m381b\_A2sweep\_CityStreet} and \texttt{m381\_A2\_OutdoorPortrait\_r01}, respectively: the model's plan coincided with the baseline plan. Several early \texttt{m36} L1/L2 rows also repeat identical metric values across different models, indicating model-independent base plans. The tables in this paper include only the canonical \texttt{L3} runs of the two protocol batches; duplicate rows should be counted once. These observations further strengthen the case for reporting run-level provenance and de-duplicating leaderboards.
+
+\section{Discussion}
+\label{sec:discussion}
+
+\subsection{What the zero-shot experiment establishes}
+
+The experiment establishes that the interface works end to end: a 4B text-only model, a 9B text-only model, a 9B vision--language model and a cloud VLM can each read compact observations, produce a valid JSON plan and drive the deterministic executor to a reconstruction within the shared byte budget. It also shows that the planning cost can be tiny for the 4B model (223--256 completion tokens) and that the executor tracks requests faithfully (utilisation $98.5$--$99.9\%$; geometry-share fidelity $\ge 0.94$ in \texttt{m381b}). What it does not establish is that zero-shot JSON-native planning is better than a strong non-AI DCT codec, or even than a fixed heuristic allocator, under the same byte budget. Overall, zero-shot planning lands in the same quality band as a tuned DCT codec on the portrait, sometimes improves MAE on high-frequency scenes at the cost of SSIM, and its single-run margins are of the same order as the variance observed across two protocol batches.
+
+\subsection{Why the baseline is strong, and why metrics disagree}
+
+A2 spends the same gzip budget on DCT coefficients of the whole image, which is exactly what a codec is designed to do well; A3 additionally shows that a simple error-driven ROI heuristic already recovers much of the benefit of spatial allocation without any model. The LLM, by contrast, has only a handful of high-level controls (three ROIs, a geometry share, a quantisation step) and no learned understanding of the scene. On dense scenes such as \texttt{CityStreet}, the cloud model's ROI allocation can lower MAE ($-0.26$) while SSIM also drops (0.7671 vs.\ baseline 0.7835): choosing ROI boxes concentrates geometry where pixel error is high, but it can alter structural statistics elsewhere. This metric trade-off is a reason to read ``beats the baseline'' as a vector comparison, with MAE, SSIM, edge error, bytes and utilisation reported together, instead of a single scalar.
+
+\subsection{Evaluation design lessons}
+
+Protocol details matter: the \texttt{m381}$\to$\texttt{m381b} changes (coordinate normalisation, closed-loop gzip calibration, removing an example anchor) shift individual cells by up to 0.40 MAE and change the 4B model's requested geometry share from 0.20 to 0.60, so any benchmark claim must be tied to a frozen protocol and baseline definition. Single runs are underpowered; at least \texttt{r02}/\texttt{r03} repeats with mean and standard deviation, plus a held-out set of scenes, are needed before quoting margins. Baselines should also be more comprehensive: a default codec, a tuned codec and a heuristic allocator, and ideally standard codecs (e.g.\ JPEG/WebP/JPEG~XL) at the same byte budget, so that ``AI gain'' is measured against a realistic rate--distortion frontier rather than a single codec setting.
+
+\subsection{Ongoing work and outlook: style, local edits, and generation}
+\label{sec:ongoing}
+
+The benchmark in Section~\ref{sec:results} covers one task: repairing a reference photograph under a byte budget. At the time of writing, two adjacent capabilities are under construction. Neither is evaluated in this paper, and we separate what exists from what is still missing because together they show the intended scope of the JSON interface.
+
+\paragraph{Style through JSON modification.}
+\textit{What exists.} The physical painting pipeline is driven by a versioned Style JSON specification (version 2.0). A schema validator rejects unknown fields and out-of-range values, and seven bundled presets cover oil-school and cel-anime looks: \texttt{impressionist\_\allowbreak oil}, \texttt{monet\_\allowbreak impressionist}, \texttt{vangogh\_\allowbreak expressive}, \texttt{sargent\_\allowbreak alla\_\allowbreak prima}, \texttt{cezanne\_\allowbreak constructive}, \texttt{classical\_\allowbreak glazing} and \texttt{cel\_\allowbreak anime}. Editing fields of the JSON changes colour mapping, segmentation, brush sizes and per-stage stroke budgets, contour generation, semantic priority, brushwork, layer opacities and glazing or Kuwahara settings; an optional style-reference image can populate palette and Lab statistics in the same spec. Given an image and a style spec, a deterministic planner emits hierarchical physical-brush operations, renders them, and saves a \texttt{strokes.json} whose replay reproduces the render. Unit tests assert schema rejection, preset validity, determinism, stage ordering and replay consistency. A six-image internal benchmark and a thirty-work anonymised packet (six photographs across five oil schools) have been generated for blind evaluation. \textit{What is missing.} The style JSON is still authored by hand or by tooling; a language model has not yet been trained or benchmarked to write or choose it. There are seven presets rather than an open style space, subject--style suitability is only informally mapped, the transfer pipeline is not part of the byte-budget benchmark, and no scored reader study of style quality is reported here.
+
+\paragraph{Local edits through JSON modification.}
+\textit{What exists.} Scene IR nodes carry semantic tags, and a scene can be grouped into tagged regions by splitting nodes against masks. A compact \texttt{query\_scene} summary lists tags, node types, primitive counts, bounding boxes and mean colours; \texttt{edit\_region} then applies batch changes to every node matching a tag or node id (brightness, warmth, saturation, opacity scale or deletion), and affected layers are re-rendered. For traditional brush layers the affected groups are replayed through the brush engine. Layered \texttt{.ora} projects can be exported, edited in Krita, MyPaint or GIMP and imported back for continued work, and painting sessions support undo. Tests cover tag splitting, summary queries, colour edits, brush-group replay and deletion. \textit{What is missing.} Targeting depends on available masks or tags (face or region masks, or a foreground/background split), so open-vocabulary object selection is not implemented. Edits are limited to colour, opacity and deletion; moving, replacing or adding objects, and rewriting geometry, are not supported as JSON operations. Translating a free-form user request into a sequence of local edits is left to an agent and has not been trained or evaluated, and there is no benchmark for edit quality or consistency.
+
+\paragraph{Outlook: from repairing a canvas to generating one.}
+The same representation serves reconstruction and painting, and every JSON action has a deterministic, exactly measurable outcome. This suggests a natural extension, offered here as an outlook rather than a demonstrated result: if a model is trained to write Scene IR and brush JSON, it could start from a blank or coarse canvas and emit plans and edits in sequence, turning the current repair interface into a reference-free generator or a programmatic compositor. Such a model would also have to make spatial decisions explicitly, choosing where to allocate regions and budget and what to change; the resulting signal might be useful for training spatial understanding. We do not claim either outcome today. The current benchmark is reference-guided and zero-shot, no reference-free generation model has been trained or evaluated, and Section~\ref{sec:results} shows that even the reference-guided task is not solved by zero-shot planning. Whether training on this JSON interface leads to generation quality, spatial-reasoning gains, or neither remains an open empirical question.
+
+\subsection{Roadmap: from zero-shot probing to verifiable-reward training}
+\label{sec:roadmap}
+
+The following steps are a research roadmap. None of them is an empirical claim of this paper:
+\begin{enumerate}
+  \item \textbf{Supervised fine-tuning on Scene IR plans.} The 92 logged runs already contain (observation, plan, rendered delta, metrics) tuples. A small model could be fine-tuned to emit valid, useful plans, after which the same harness measures the gain.
+  \item \textbf{Verifiable-reward RL.} The engine computes exact deterministic rewards from any plan: MAE, SSIM, edge error, ROI residual gain and gzip compactness. In the spirit of verifiable RL for code and mathematics~\cite{shao2024deepseekmath,deepseekai2025r1}, this makes the engine a candidate environment for GRPO/PPO fine-tuning of JSON-native image agents, where the reward cannot be hallucinated by a learned judge. Because each turn is context-released and stateless, every (observation, plan) pair is an independent sample and the state chain is external and replayable, which suits parallel rollout and avoids long-context contamination.
+  \item \textbf{Causal preference data from human hand-off.} Every \texttt{undo}, \texttt{edit\_region}, and human Krita/MyPaint edit via \texttt{--from-ora} produces a trajectory (intent $\to$ JSON action $\to$ rendered delta $\to$ human correction) that could support preference optimisation~\cite{rafailov2023dpo} for interactive creative agents.
+  \item \textbf{Two-tier dictionaries and small-model ``hands''.} Offline-extracted structure/lighting and stroke/texture dictionaries, combined with lightweight local stroke generators, are a proposed route from reference-guided reconstruction to reference-free original creation. The present benchmark only covers reference-guided reconstruction; reference-free generation is an open problem.
+\end{enumerate}
+
+\subsection{The painter analogy: scope and limits}
+\label{sec:analogy}
+
+The painter-workflow intuition of Section~1 maps each mechanism to an aspect of human painting: squinting to the $4{\times}4$ grid or thumbnails, attention to ROI priorities, hand--brush skill to the deterministic solver and physical brush engine, stepping back to context release with externalised canvas state, and hand-off to layered \texttt{.ora} exchange. The analogy is a design guide, not a claim about cognition, and it breaks down in three places. Human vision is a continuous foveal process with saccades, whereas our observation is a fixed quantised grid or two thumbnails. Perception and motor control are tightly coupled in a person, whereas our system splits them into a model and a solver. And context release here is more radical than human working memory: we discard even the previous turn's rationale and re-derive it from the canvas.
+
+\subsection{Limitations}
+\label{sec:limitations}
+
+The limitations below bound every claim in this paper:
+\begin{itemize}
+  \item \textbf{Sample size.} Two reference photographs, both rendered as single images; one run per (model, mode, scene) with no repeats, no error bars and no held-out scenes. No statistical significance test is possible.
+  \item \textbf{Two protocols and two baselines.} Batches \texttt{m381} and \texttt{m381b} differ in coordinate protocol, calibration, example anchoring and baseline definition; cross-batch comparisons are invalid. The batch-to-batch spread reported in F3 is evidence of protocol sensitivity, not a variance estimate for a fixed protocol.
+  \item \textbf{Strong baselines.} A2-sweep selects its DCT quantisation step per image using the reference; beating it is a deliberately hard bar. A3 is a strong zero-token heuristic. Conversely, the default A2 in \texttt{m381} is weaker, which makes isolated gains easier.
+  \item \textbf{Token-count definitions.} Local MLX rows log completion tokens, while API-backed rows log usage totals that may include prompt and image tokens; cross-backend token comparisons are approximate. The 223--256 output-token claim applies to the local 4B model only.
+  \item \textbf{Quantised local models and one decoding configuration.} Local models were run with 4-bit MLX quantisation and one prompt/temperature configuration per mode; we did not explore prompt sensitivity or sampling seeds beyond the batch-level protocol change. The 9B-V model is a community VLM build, and the cloud model endpoint may change over time.
+  \item \textbf{Context release is not ablated.} The stateless, external-state loop is an architectural commitment; we did not run a multi-turn history-carrying control, so its claimed benefits for long workflows are reasoned rather than measured here.
+  \item \textbf{Leaderboard hygiene.} The public leaderboard contains preliminary rows, auxiliary diagnostics and byte-identical duplicates (Section~5.4), and its earlier notes computed some deltas against a different A2 baseline than the per-row baseline. We use only the canonical subset with same-batch baselines.
+  \item \textbf{Metrics.} MAE and SSIM are simple and deterministic, but they are not a full perceptual or artistic-quality evaluation; we report both rather than a single composite score.
+  \item \textbf{Scope of the physical painting layer.} The physical brush engine is evaluated qualitatively by a single Monet study and is not part of the zero-shot benchmark. Claims about painting quality should be read as qualitative.
+\end{itemize}
+
+\section{Reproducibility and Broader Impact}
+\label{sec:repro}
+
+All code is open source under Apache-2.0; the benchmark data, the 92 logged runs (\texttt{leaderboard.json}) and the dataset card are publicly available, and the interactive viewer replays the benchmark stages without installation. Each table row in this paper corresponds to a run identifier in the JSON file, and each \texttt{m381b} run also stores the allocation audit reproduced in Table~\ref{tab:alloc}. The engine and dataset are intended for research on structured image representation, human--AI creative workflows and verifiable-reward training; we see no direct harmful capability enabled by the benchmark itself. Two reference photographs are bundled in the repository for reproducibility; users should verify attribution and licence requirements for any redistribution beyond the repository. The physical painting module builds on open-source \texttt{libmypaint} and the OpenRaster format, and we credit those projects in the repository.
+
+\section{Conclusion}
+
+Hydrogen Brush is an attempt to separate two jobs that pixel-space generators usually entangle: deciding where an image needs attention, and actually rendering it. Our system gives the first job to a language model in the form of a few JSON fields and keeps the second inside a deterministic engine whose state is compact, auditable and cheap to replay. Images are reduced three times over (representation, observation, decision); context is released every turn so that state lives on the canvas rather than in the dialogue; and even a 4B text-only model can steer the full pipeline with a few hundred tokens.
+
+The experiments on two photographs, with one run per cell, do not show zero-shot model planning consistently beating a zero-AI DCT codec or a simple error-driven heuristic allocator under the same byte budget, and rankings flip across protocol batches. We contribute the system, the benchmark protocol, the allocation audit and the full baseline record anyway, because they define a testable interface and a possible path forward: fine-tuning and verifiable-reward training on the deterministic renderer, human hand-off trajectories, and dictionary-based generation. Two preliminary operations, Style JSON for different painting schools and tag-based local edits, extend the same interface toward editing and, eventually, reference-free generation; neither is evaluated here. Whether the JSON-native paradigm can turn from a working interface into a measurable advantage is an open question that this release makes reproducible to investigate.
+
+\section*{Acknowledgements}
+The author thanks the developers of MyPaint/\texttt{libmypaint} and the OpenRaster, Krita and GIMP communities for open painting tools and formats. The author is an independent researcher, high-school physics teacher and graphics enthusiast; comments and corrections are welcome via the GitHub repository.
+
+\paragraph{Writing assistance.}
+AI writing and coding assistants were used to help draft and edit this manuscript and to develop parts of the code and analysis. The author prepared the released evidence with these assistants and is responsible for the final content; corrections and suggestions are welcome.
+
+\begin{thebibliography}{99}
+\small
+\setlength{\itemsep}{1pt}
+
+\bibitem{oord2017vqvae}
+A.~van den Oord, O.~Vinyals, and K.~Kavukcuoglu.
+\newblock Neural discrete representation learning.
+\newblock In \emph{NeurIPS}, 2017. arXiv:1711.00937.
+
+\bibitem{esser2021vqgan}
+P.~Esser, R.~Rombach, and B.~Ommer.
+\newblock Taming transformers for high-resolution image synthesis.
+\newblock In \emph{CVPR}, 2021. arXiv:2012.09841.
+
+\bibitem{rombach2022ldm}
+R.~Rombach, A.~Blattmann, D.~Lorenz, P.~Esser, and B.~Ommer.
+\newblock High-resolution image synthesis with latent diffusion models.
+\newblock In \emph{CVPR}, 2022. arXiv:2112.10752.
+
+\bibitem{ha2017sketchrnn}
+D.~Ha and D.~Eck.
+\newblock A neural representation of sketch drawings.
+\newblock In \emph{ICLR}, 2018. arXiv:1704.03477.
+
+\bibitem{li2020diffvg}
+T.-M. Li, M.~Luk{\'a}{\v{c}}, M.~Gharbi, and J.~Ragan-Kelley.
+\newblock Differentiable vector graphics rasterization for editing and learning.
+\newblock \emph{ACM Transactions on Graphics (SIGGRAPH Asia)}, 39(6), 2020.
+
+\bibitem{reddy2021im2vec}
+P.~Reddy, M.~Gharbi, M.~Luk{\'a}{\v{c}}, and N.~J. Mitra.
+\newblock Im2Vec: Synthesizing vector graphics without vector supervision.
+\newblock In \emph{CVPR}, 2021. arXiv:2102.02798.
+
+\bibitem{jain2023vectorfusion}
+A.~Jain, A.~Xie, and P.~Abbeel.
+\newblock VectorFusion: Text-to-SVG by abstracting pixel-based diffusion models.
+\newblock arXiv:2211.11319, 2022.
+
+\bibitem{rodriguez2024starvector}
+J.~A. Rodriguez, A.~Puri, S.~Agarwal, I.~H. Laradji, P.~Rodriguez, et~al.
+\newblock StarVector: Generating scalable vector graphics code from images and text.
+\newblock arXiv:2312.11556, 2023.
+
+\bibitem{li2024layerdiffusion}
+P.~Li, Q.~Huang, Y.~Ding, and Z.~Li.
+\newblock LayerDiffusion: Layered controlled image editing with diffusion models.
+\newblock arXiv:2305.18676, 2023.
+
+\bibitem{yao2023react}
+S.~Yao, J.~Zhao, D.~Yu, N.~Du, I.~Shafran, K.~Narasimhan, and Y.~Cao.
+\newblock ReAct: Synergizing reasoning and acting in language models.
+\newblock In \emph{ICLR}, 2023. arXiv:2210.03629.
+
+\bibitem{schick2023toolformer}
+T.~Schick, J.~Dwivedi-Yu, R.~Dess{\`i}, R.~Raileanu, et~al.
+\newblock Toolformer: Language models can teach themselves to use tools.
+\newblock In \emph{NeurIPS}, 2023. arXiv:2302.04761.
+
+\bibitem{wang2023voyager}
+G.~Wang, Y.~Xie, Y.~Jiang, A.~Mandlekar, C.~Xiao, Y.~Zhu, L.~Fan, and A.~Anandkumar.
+\newblock Voyager: An open-ended embodied agent with large language models.
+\newblock arXiv:2305.16291, 2023.
+
+\bibitem{madaan2023selfrefine}
+A.~Madaan, N.~Tandon, P.~Gupta, S.~Hallinan, L.~Gao, S.~Wiegreffe, et~al.
+\newblock Self-Refine: Iterative refinement with self-feedback.
+\newblock In \emph{NeurIPS}, 2023. arXiv:2303.17651.
+
+\bibitem{shinn2023reflexion}
+N.~Shinn, F.~Cassano, E.~Berman, A.~Gopinath, K.~Narasimhan, and S.~Yao.
+\newblock Reflexion: Language agents with verbal reinforcement learning.
+\newblock In \emph{NeurIPS}, 2023. arXiv:2303.11366.
+
+\bibitem{du2026sketch}
+X.~Du, R.~Xu, D.~Yunis, Y.~Vinker, et~al.
+\newblock Teaching an agent to sketch one part at a time.
+\newblock arXiv:2603.19500, 2026.
+
+\bibitem{rafailov2023dpo}
+R.~Rafailov, A.~Sharma, E.~Mitchell, S.~Ermon, C.~D. Manning, and C.~Finn.
+\newblock Direct preference optimization: Your language model is secretly a reward model.
+\newblock In \emph{NeurIPS}, 2023. arXiv:2305.18290.
+
+\bibitem{shao2024deepseekmath}
+Z.~Shao, P.~Wang, Q.~Zhu, R.~Xu, et~al.
+\newblock DeepSeekMath: Pushing the limits of mathematical reasoning in open language models.
+\newblock arXiv:2402.03300, 2024.
+
+\bibitem{deepseekai2025r1}
+DeepSeek-AI, D.~Guo, D.~Yang, H.~Zhang, et~al.
+\newblock DeepSeek-R1: Incentivizing reasoning capability in LLMs via reinforcement learning.
+\newblock arXiv:2501.12948, 2025.
+
+\bibitem{wu2024deepseekvl2}
+Z.~Wu, X.~Chen, Z.~Pan, X.~Liu, et~al.
+\newblock DeepSeek-VL2: Mixture-of-experts vision-language models for advanced multimodal understanding.
+\newblock arXiv:2412.10302, 2024.
+
+\bibitem{liu2023llava}
+H.~Liu, C.~Li, Q.~Wu, and Y.~J. Lee.
+\newblock Visual instruction tuning.
+\newblock In \emph{NeurIPS}, 2023. arXiv:2304.08485.
+
+\bibitem{yang2025qwen3}
+Qwen Team (A.~Yang, A.~Li, B.~Yang, B.~Zhang, et~al.).
+\newblock Qwen3 technical report.
+\newblock arXiv:2505.09388, 2025.
+
+\bibitem{ahmed1974dct}
+N.~Ahmed, T.~Natarajan, and K.~R. Rao.
+\newblock Discrete cosine transform.
+\newblock \emph{IEEE Transactions on Computers}, C-23(1):90--93, 1974.
+
+\bibitem{wang2004ssim}
+Z.~Wang, A.~C. Bovik, H.~R. Sheikh, and E.~P. Simoncelli.
+\newblock Image quality assessment: from error visibility to structural similarity.
+\newblock \emph{IEEE Transactions on Image Processing}, 13(4):600--612, 2004.
+
+\bibitem{balle2017}
+J.~Ball{\'e}, V.~Laparra, and E.~P. Simoncelli.
+\newblock End-to-end optimized image compression.
+\newblock In \emph{ICLR}, 2017. arXiv:1611.01704.
+
+\bibitem{mypaint}
+MyPaint contributors.
+\newblock MyPaint and libmypaint (open-source painting software and brush engine).
+\newblock \url{https://github.com/mypaint/mypaint} and \url{https://github.com/mypaint/libmypaint}.
+
+\bibitem{openraster}
+OpenRaster contributors.
+\newblock OpenRaster specification.
+\newblock \url{https://www.openraster.org/}.
+
+\end{thebibliography}
+
+\end{document}

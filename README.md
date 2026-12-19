@@ -1,6 +1,6 @@
 # Hydrogen · A painting engine for AI artists
 
-[Try the interactive study](https://covid-19godie.github.io/hydrogen-brush/) · [Watch the 18-second replay](https://covid-19godie.github.io/hydrogen-brush/study.mp4) · [中文说明](README.zh-CN.md) · [Technical Report](docs/reports/RELEASE_REPORT_EN.md) · [Attribution & Commercial](COMMERCIAL_AND_ATTRIBUTION.md)
+[Try the interactive study](https://covid-19godie.github.io/hydrogen-brush/) · [Watch the 18-second replay](https://covid-19godie.github.io/hydrogen-brush/study.mp4) · [中文说明](README.zh-CN.md) · [Paper (PDF)](paper/main.pdf) · [中文阅读版](paper/paper_zh.md) · [Technical Report](docs/reports/RELEASE_REPORT_EN.md) · [Attribution & Commercial](COMMERCIAL_AND_ATTRIBUTION.md)
 
 Give an agent a brush and an undo button. Hydrogen paints stroke by stroke and saves a layered OpenRaster file that an artist can continue in Krita, MyPaint or GIMP.
 
